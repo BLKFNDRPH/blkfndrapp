@@ -117,7 +117,7 @@ call() {
   hash=$(hash_from "${err}"); rm -f "${err}"
   [[ -n "${hash}" ]] || { echo "FAIL: ${label} was not submitted" >&2; exit 1; }
   log_tx "${label}" "${hash}"
-  printf '%s' "${out}" | tr -d '"'
+  printf '%s' "${out}" | tr -d '"\r'
 }
 
 # Deploy a contract from the container build, log it, print its id.
@@ -134,7 +134,7 @@ deploy() {
 }
 
 read_() {
-  st contract invoke --id "$1" --source bl-anyone --network "${NETWORK}" --send=no -- "${@:2}" 2>/dev/null | tr -d '"'
+  st contract invoke --id "$1" --source bl-anyone --network "${NETWORK}" --send=no -- "${@:2}" 2>/dev/null | tr -d '"\r'
 }
 
 expect() {
@@ -149,7 +149,7 @@ expect() {
 # instance storage entry; the factory has no getter for it).
 stored_vault_hash() {
   st contract read --network "${NETWORK}" --id "$1" --durability persistent --output json 2>/dev/null \
-    | tr -d '\n "' | grep -oE 'VaultWasmHash\}\]\},val:\{bytes:[0-9a-f]{64}' | grep -oE '[0-9a-f]{64}$'
+    | tr -d '\n\r "' | grep -oE 'VaultWasmHash\}\]\},val:\{bytes:[0-9a-f]{64}' | grep -oE '[0-9a-f]{64}$'
 }
 
 balance() { read_ "${TOKEN}" balance --id "$1"; }

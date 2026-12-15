@@ -51,7 +51,7 @@ sha256sum factory.wasm
 # 2. The vault wasm the factory deploys (instance storage key VaultWasmHash).
 #    The app shows the same value at GET /api/vault-wasm-hash.
 stellar contract read --network testnet --id "$FACTORY" --durability persistent --output json \
-  | tr -d '\n "' | grep -oE 'VaultWasmHash\}\]\},val:\{bytes:[0-9a-f]{64}' | grep -oE '[0-9a-f]{64}$'
+  | tr -d '\n\r "' | grep -oE 'VaultWasmHash\}\]\},val:\{bytes:[0-9a-f]{64}' | grep -oE '[0-9a-f]{64}$'
 
 # 3. A vault instance's code
 stellar contract fetch --network testnet --id "$VAULT" -o vault.wasm
@@ -69,9 +69,9 @@ fetching an instance, `stellar contract fetch --network testnet --wasm-hash
 
 **On a Testnet deployment built from source.** `scripts/baseline-lifecycle.sh`
 deploys a test factory from the container build, runs the lifecycle and then
-performs the three comparisons above. Its output is in
-[`deployments/testnet-baseline/verify.txt`](../../../deployments/testnet-baseline/verify.txt);
-see [testnet-run.md](testnet-run.md).
+performs the three comparisons above. Its output will be in
+`deployments/testnet-baseline/verify.txt` (created by the Testnet run, not yet
+committed); see [testnet-run.md](testnet-run.md).
 
 **On the live blkfndr.com contracts (2026-12-15).** They do not match:
 
