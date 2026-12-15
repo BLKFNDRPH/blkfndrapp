@@ -5,6 +5,7 @@ import { Horizon, Keypair } from "@stellar/stellar-sdk";
 import { HORIZON_URL, NETWORK_PASSPHRASE } from "@/lib/network";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AccountSigners, LoadAccount, Sep10Config } from "./challenge";
+import { readSecretEnv } from "./env";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, verifySession, type WalletSessionClaims } from "./session";
 
 /**
@@ -17,18 +18,31 @@ import { SESSION_COOKIE, SESSION_TTL_SECONDS, verifySession, type WalletSessionC
  * Public (from existing config): NEXT_PUBLIC_APP_URL gives the home domain.
  */
 
+/**
+ * SEP-10 is off because a setting is missing or invalid. The message names
+ * the variable, never its value, so it is safe to log.
+ */
 export class Sep10NotConfigured extends Error {}
 
+/** Why SEP-10 is off, for the server log. Never includes a secret value. */
+export function notConfiguredReason(err: unknown): string {
+  return err instanceof Sep10NotConfigured ? err.message : "unexpected configuration error";
+}
+
 export function appOrigin(): string {
-  const raw = process.env.NEXT_PUBLIC_APP_URL;
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (!raw) throw new Sep10NotConfigured("NEXT_PUBLIC_APP_URL is not set");
-  return new URL(raw).origin;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    throw new Sep10NotConfigured("NEXT_PUBLIC_APP_URL is not a valid URL");
+  }
 }
 
 let cachedKeypair: { seed: string; kp: Keypair } | null = null;
 
 export function sep10Config(): Sep10Config {
-  const seed = process.env.SEP10_SIGNING_SECRET;
+  const seed = readSecretEnv(process.env.SEP10_SIGNING_SECRET);
   if (!seed) throw new Sep10NotConfigured("SEP10_SIGNING_SECRET is not set");
   if (cachedKeypair?.seed !== seed) {
     // Never log the seed or the error text from parsing it.
@@ -47,17 +61,8 @@ export function sep10Config(): Sep10Config {
   };
 }
 
-/** The public signing key for stellar.toml, or null when SEP-10 is not configured. */
-export function sep10SigningPublicKey(): string | null {
-  try {
-    return sep10Config().serverKeypair.publicKey();
-  } catch {
-    return null;
-  }
-}
-
 export function jwtSecret(): string {
-  const secret = process.env.SEP10_JWT_SECRET;
+  const secret = readSecretEnv(process.env.SEP10_JWT_SECRET);
   if (!secret || secret.length < 32) {
     throw new Sep10NotConfigured("SEP10_JWT_SECRET is not set (min 32 characters)");
   }
