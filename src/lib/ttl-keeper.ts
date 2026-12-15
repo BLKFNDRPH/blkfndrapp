@@ -23,6 +23,8 @@ import {
 } from "@/lib/stellar-clients";
 import { instanceKey, vaultWasmHashFromFactory } from "@/lib/factory-vault-hash";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { CURRENCIES, tokenAddressFor, type Currency } from "@/lib/currencies";
+import { isOpenForFunding, vaultEntries, type VaultEntry } from "@/lib/vault-keep-alive";
 
 /**
  * Keeps the platform's shared contract storage alive.
@@ -65,8 +67,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Oct the factory switched to `e9009410…` and `70e5f3a8…`, the code of every
  * project before it, dropped off this list.
  *
- * Project vault instances are not on the list. Each one is extended by its own
- * calls, and its rent is its project's, not the platform's.
+ * Project vaults that are still raising are on the list too: their instance,
+ * their contributor list and their balance in the token contract. A vault
+ * extends these only when called, so one left idle for a month lapses and its
+ * next staker pays to restore it (src/lib/vault-keep-alive.ts). Once a vault
+ * stops raising it is left to its own calls again, and each staker's own
+ * balance is always theirs.
  */
 
 const LEDGERS_PER_DAY = 17_280; // 5-second ledgers
@@ -202,9 +208,63 @@ async function vaultDependencies(
   return { contracts, codes };
 }
 
+/** The token contract a vault holds its stakes in, or null when not configured. */
+function tokenFor(currency: string | null): string | null {
+  if (!currency || !(CURRENCIES as readonly string[]).includes(currency)) return null;
+  try {
+    return tokenAddressFor(currency as Currency);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The entries of every vault still raising (see src/lib/vault-keep-alive.ts):
+ * its instance, its contributor list and its token balance. Entries that do
+ * not exist yet are skipped without a warning; a vault with no stakers has no
+ * contributor list.
+ */
+async function openVaultEntries(server: rpc.Server): Promise<Tracked[]> {
+  const { data, error } = await createAdminClient()
+    .from("projects")
+    .select("project_id, vault_address, status, currency, funding_deadline")
+    .eq("status", "raising");
+  if (error) throw new Error(`Could not list the raising vaults: ${error.message}`);
+
+  const now = new Date();
+  const wanted = new Map<string, VaultEntry>();
+  for (const row of data ?? []) {
+    if (!isOpenForFunding(row, now)) continue;
+    for (const entry of vaultEntries(row.vault_address!, `project ${row.project_id} vault`, tokenFor(row.currency))) {
+      wanted.set(entry.key.toXDR("base64"), entry);
+    }
+  }
+
+  const keys = [...wanted.values()].map((e) => e.key);
+  const tracked: Tracked[] = [];
+  for (let i = 0; i < keys.length; i += MAX_KEYS_PER_READ) {
+    const { entries } = await server.getLedgerEntries(...keys.slice(i, i + MAX_KEYS_PER_READ));
+    for (const entry of entries) {
+      const found = wanted.get(entry.key.toXDR("base64"));
+      if (!found) continue;
+      tracked.push({
+        label: found.label,
+        key: found.key,
+        bytes: entry.val.toXDR().length,
+        liveUntil: entry.liveUntilLedgerSeq ?? 0,
+      });
+    }
+  }
+  return tracked;
+}
+
 /** Read the instances, follow them to their code, and record every TTL. */
 async function collect(server: rpc.Server): Promise<Tracked[]> {
-  const [named, pinned] = await Promise.all([sharedContracts(), vaultDependencies(server)]);
+  const [named, pinned, vaults] = await Promise.all([
+    sharedContracts(),
+    vaultDependencies(server),
+    openVaultEntries(server),
+  ]);
   // A contract the platform still names keeps its name; one only older vaults
   // reach is added under theirs.
   const ids = new Set(named.map(([, id]) => id));
@@ -267,6 +327,11 @@ async function collect(server: rpc.Server): Promise<Tracked[]> {
         liveUntil: entry.liveUntilLedgerSeq ?? 0,
       });
     }
+  }
+  // A vault instance is never also a shared instance, but dedupe by key anyway.
+  const seen = new Set(tracked.map((t) => t.key.toXDR("base64")));
+  for (const v of vaults) {
+    if (!seen.has(v.key.toXDR("base64"))) tracked.push(v);
   }
   return tracked;
 }

@@ -201,7 +201,7 @@ Soroban charges rent. An entry whose rent lapses is archived, and the next trans
 
 So the platform pays for the shared entries instead of whoever touches them first after a lapse. [src/lib/ttl-keeper.ts](../src/lib/ttl-keeper.ts) reads the TTL of the instance and code of the factory, both registries, the admin roster, the treasury (found through the factory's fee wallet) and the Operations Vault, plus the vault code the factory deploys from. It restores anything archived and extends anything with under 40 days left to 60. The contracts top an entry back up to 30 days whenever a call finds less than that left, at the caller's expense, so the keeper holds everything above 30 days and those calls extend nothing; the other 10 days cover missed runs. Transactions are batched so none reads more than 64 KB. A run with nothing due sends nothing. `{"dryRun": true}` reports what is due and the simulated cost.
 
-Each project vault's own instance is not on the list. It is extended by its own calls, and its rent belongs to its project.
+Project vaults that are still raising (status `raising`, deadline not passed) are kept too: the vault instance, its `Contributors` list and its balance in the currency's token contract, the entries every stake touches. An idle vault otherwise lapses after 30 days and its next staker pays the restore; on 15 Dec 2026, 6 of the 8 raising vaults on Testnet were archived. Once a vault stops raising it is extended only by its own calls, and each staker's own balance entry is never on the list. The rules are in [src/lib/vault-keep-alive.ts](../src/lib/vault-keep-alive.ts).
 
 ## Layers
 
