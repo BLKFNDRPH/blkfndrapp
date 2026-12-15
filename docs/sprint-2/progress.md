@@ -1,6 +1,6 @@
 # BLKFNDR — Sprint 2 progress (Instawards SOW)
 
-_Last updated: 2026-11-27 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
+_Last updated: 2026-12-16 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
 
 Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The platform-wide status stays in the root [progress.md](../../progress.md).
 
@@ -14,12 +14,14 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 
 | Week | Dates | Items | Done | Expected output met? |
 |---|---|---:|---:|---|
-| 1 | 23–27 Nov | 7 | 4 | 🔧 2 of 5 met |
+| 1 | 23–27 Nov | 7 | 6 | 🔧 4 of 5 met; sponsored fees waiting on D3 and the switch |
 | 2 | 30 Nov–4 Dec | 7 | 0 | ⬜ |
 | 3 | 7–11 Dec | 7 | 0 | ⬜ |
 | 4 | 14–18 Dec | 5 | 0 | ⬜ |
 
-**This week in short:** The report-anchor registry is live on both testnet sets, and the first 28 risk reports, one per listed vault, are stored and anchored (rules only). Campaign, fee sponsorship and the container build are written and tested on local branch `sprint-2/day-1`, not pushed. The campaign and sponsorship migrations are not applied, so the onboarding path and the campaign are not live yet.
+**Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
+
+**Week 1 in short (re-read 16 Dec):** The report-anchor registry is live on both testnet sets and 28 risk reports are anchored. All week 1 code is merged (#234, #235). The campaign is open: `/campaign` is live and the practice-USDC claim paid its first wallet on 15 Dec. Contract hashes match between this machine and the CI runner. The one target still open is sponsored fees. The code and migration are live, but sponsorship stays off until D3 sets the caps and `SPONSOR_ENABLED=true` is set in the stack. Email was still refused (`422 Invalid from`) up to 15 Dec; the app now falls back from a malformed `EMAIL_FROM` to the default sender.
 
 ---
 
@@ -59,21 +61,21 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 1.1 | Unified builder-record reader | ✅ | — | Read by the risk pipeline; run against the live attestation registry for all 15 builders on 27 Nov. Each report names the record it used by hash (`inputs.builderRecord`). Local branch, not merged |
-| 1.2 | Risk analysis pipeline (three inputs, band and factors) | ✅ | — | `src/lib/risk/` (inputs, rules, model, build, pipeline), `POST /api/risk-run`, public reads at `/api/risk-reports?vault=` and `/api/risk-reports/<hash>`. `risk_reports` table applied to the live database on 27 Nov. 28 reports written on 27 Nov, rules only: 1 low, 23 medium, 4 high. The three inputs are still assumed, see blockers |
-| 1.3 | Report-anchor registry written, tested, deployed on testnet | ✅ | — | Deployed on the reference set (`CD64QR4B…JHYC`) then on production testnet (`CAQ3KAVM…UQHF`), wasm sha256 `c4ff0e4b…`, admin the deployer key, attestor `GBT3SV7N…N6PP` (D1). Protocol 30 deploy works with `soroban-sdk` 22. `scripts/deploy-report-anchor.sh` |
-| 1.4 | Campaign landing page, Freighter guide, testnet USDC claim, referral tracking | 🔧 | — | `/campaign`, `/campaign/freighter`, `POST /api/campaign/claim`, `GET /api/campaign/me`, migration `20261127100000_campaign_referrals.sql`. Tested locally, not live: needs the migration applied, a funded USDC distributor account, and `CAMPAIGN_USDC_*` env set. Email still failing |
+| 1.1 | Unified builder-record reader | ✅ | #234 | Read by the risk pipeline; run against the live attestation registry for all 15 builders on 27 Nov. Each report names the record it used by hash (`inputs.builderRecord`) |
+| 1.2 | Risk analysis pipeline (three inputs, band and factors) | ✅ | #234 | `src/lib/risk/` (inputs, rules, model, build, pipeline), `POST /api/risk-run`, public reads at `/api/risk-reports?vault=` and `/api/risk-reports/<hash>`. `risk_reports` table applied to the live database on 27 Nov. 28 reports written on 27 Nov, rules only: 1 low, 23 medium, 4 high. The three inputs are still assumed, see blockers |
+| 1.3 | Report-anchor registry written, tested, deployed on testnet | ✅ | #234 | Deployed on the reference set (`CD64QR4B…JHYC`) then on production testnet (`CAQ3KAVM…UQHF`), wasm sha256 `c4ff0e4b…`, admin the deployer key, attestor `GBT3SV7N…N6PP` (D1). Protocol 30 deploy works with `soroban-sdk` 22. `scripts/deploy-report-anchor.sh` |
+| 1.4 | Campaign landing page, Freighter guide, testnet USDC claim, referral tracking | ✅ | #234 | https://blkfndr.com/campaign and `/campaign/freighter` answer 200. Migration `20261127100000_campaign_referrals.sql` applied to production on 15 Dec. First claim paid 15 Dec 15:52 UTC: 5 USDC to `GCU5OQLX…KDZM`, tx `8f17aec02c1725c0250f91d2187ce0c9475288be8cf405130db31ee0bd79ca54`. The claim before it failed `op_underfunded` (100 USDC asked, distributor short). 1 referral code, 0 referred sign-ups so far |
 | 1.5 | User baseline recorded | ✅ | — | [Campaign baseline](#campaign-baseline) above |
-| 1.6 | Fee-bump sponsorship with caps, allowlist, kill switch | 🔧 | — | `POST /api/sponsor` on the ops key, wired into `use-stellar-contract.ts` with a self-pay fallback; migration `20261127110000_sponsor_usage.sql`. Off by default (`SPONSOR_ENABLED`); caps are placeholders until D3. Not live: migration not applied, no fee-bump on testnet yet |
+| 1.6 | Fee-bump sponsorship with caps, allowlist, kill switch | 🔶 | #234 | `POST /api/sponsor` on the ops key, wired into `use-stellar-contract.ts` with a self-pay fallback; migration `20261127110000_sponsor_usage.sql`. Off by default (`SPONSOR_ENABLED`); caps are placeholders until D3. Migration applied to production 15 Dec; `sponsor_paused` false. `sponsor_usage` had 0 rows on 16 Dec, so no fee-bump yet: waiting on D3 and `SPONSOR_ENABLED=true` |
 | 1.7 | Reproducible build set up | ✅ | #235 | `Dockerfile.contracts` (rust 1.81.0 pinned by digest), `scripts/reproducible-build.sh --compare`, used by CI and `ci:local`; [docs/reproducible-build.md](../reproducible-build.md). The second machine is the GitHub Actions runner: CI rebuilds in the container and fails if any hash differs from `contracts/wasm-hashes.txt` (vault `279f6d77…`); both hash sets in [baseline/build-hashes.md](baseline/build-hashes.md). On 2026-12-15 a test factory and vault deployed on Testnet from this build matched on chain ([baseline/testnet-run.md](baseline/testnet-run.md)). The deployed contracts, including the report-anchor registry (`c4ff0e4b…`) and the vault (`e9009410…`), are host builds; those hashes can only be rebuilt on Windows as user `admin` |
 
 | Expected output | Met? | Evidence |
 |---|---|---|
 | Report-anchor registry live on testnet | ✅ | `CAQ3KAVM2MOWVAMEZIODYUIZFLTHYLZTPFDE45JZFXEF5X7RE3EFUQHF` (production testnet); `CD64QR4B743HQX4COLPKBGO7DSQDR5QPODQ7NREEMKZ4JOZLWNJNJHYC` (reference) |
 | First risk reports generated on existing listings | ✅ | 28 of 28 anchored. First: project 20, report `ab63f45d…437c`, anchor tx `f069133c73492d6763505885ec5ebca59a9d468b93ebaf83dcd333e6d224a170`; `sha256sum` of `/api/risk-reports/ab63f45d…` equals the hash, and `find` on the registry returns it |
-| Onboarding path live with sponsored fees | ⬜ | fee-bump tx: — |
-| Campaign opens | ⬜ | URL: — |
-| Same wasm hashes from two machines | ⬜ | Machine 1 recorded in docs/reproducible-build.md; machine 2 still to run |
+| Onboarding path live with sponsored fees | ⬜ | Code and migration live; off until D3 and `SPONSOR_ENABLED=true`. fee-bump tx: — |
+| Campaign opens | ✅ | https://blkfndr.com/campaign; first USDC claim tx `8f17aec0…ca54` (15 Dec) |
+| Same wasm hashes from two machines | ✅ | Windows 11 + Docker and the GitHub Actions runner (run 49481108698) give identical hashes for all 8 contracts: [baseline/build-hashes.md](baseline/build-hashes.md) |
 
 ## Week 2 — 30 Nov–4 Dec
 
@@ -149,9 +151,9 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 |---|---|---|---|
 | Week 1 scope read from a partial copy of the SOW | Open | Week 1 | Check against the full SOW page 8. The risk pipeline's "three inputs" are not named in the repo; the schema assumes listing, builder record and vault terms |
 | Local checkout 335 commits behind `origin/main` (20 Nov) | Closed 24 Nov | Day 1 | Local `main` fast-forwarded to `d54f61e`; dependencies reinstalled from the lockfile (zod 3 was installed against a zod 4 lockfile) |
-| Day 1 ran a day late | Open | Week 1 | Six items remain for three working days |
+| Day 1 ran a day late | Closed 16 Dec | Week 1 | Six of seven items done; 1.6 waits on D3 |
 | Owner votes on the critical path | Open | 2.5, 3.3, 3.4 | Book dates (D4) |
-| Email still failing on 24 Nov (Resend `422 Invalid from field`, 0 ever sent) | Open | Campaign (1.4) | Fix the sender address before the campaign opens |
+| Email still failing (Resend `422 Invalid from field`): 0 ever sent, 73 failed, latest 15 Dec | Fix shipped, not yet seen live | Campaign (1.4) | The app now strips quotes from `EMAIL_FROM` and falls back to `BLKFNDR <notifications@blkfndr.com>` when it is malformed. After the redeploy, check the app log for `[notification-emails] EMAIL_FROM is not…` and that `notifications.email_status = 'sent'` appears |
 | Deployed wasm is not reproducible: every live contract was built on the host, whose hashes embed Windows paths and the user name | Open | 1.3, 1.7, audit readiness (4.3) | Deploy from the container build from now on; decide whether to redeploy the report-anchor registry from it before more anchors accumulate |
 | Testnet moved to protocol 30; app on JS SDK 16.3.1, contracts on `soroban-sdk` 22 | Open | 1.3 and any deploy | Test a deploy on the reference set first; decide whether to move to JS SDK 17 |
 
@@ -173,4 +175,5 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-11-20 | Document prepared. Nothing started. |
 | 2026-11-25 | D1 (dedicated attestor key) and D5 (hash only) decided. Report-anchor contract written with 16 tests, added to the workspace and `build-contracts.sh`; not deployed. |
 | 2026-11-27 | Week 1 close: risk pipeline built, report-anchor registry deployed on both testnet sets, 28 reports stored and anchored. Campaign (1.4) and fee sponsorship (1.6) built and tested locally, not live. `risk_reports` migration applied to the live database through the Supabase connector, so its recorded version is the apply time, not `20261127120000`. |
+| 2026-12-16 | Week 1 re-read against live state. 1.4 ✅ (campaign open, first USDC claim paid 15 Dec). Two-machine hashes ✅. 1.6 🔶: live but off until D3. Email sender fallback added. |
 | 2026-11-24 | Day 1 checklist run. Checkout synced, CI green. Live state re-read and campaign baseline recorded (1.5). Builder-record reader and risk report schema written with tests, and the report-anchor interface drafted, on local branch `sprint-2/day-1` (uncommitted). |
