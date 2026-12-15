@@ -6,3 +6,11 @@
 *.woff  binary
 *.ttf   binary
 *.otf   binary
+
+# Build inputs and scripts keep LF in every checkout, Windows included, so a
+# host checkout feeds bash and the contract build the same bytes as CI.
+*.rs    text eol=lf
+*.toml  text eol=lf
+*.lock  text eol=lf
+*.sh    text eol=lf
+contracts/wasm-hashes.txt text eol=lf
