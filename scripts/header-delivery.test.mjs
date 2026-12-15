@@ -14,6 +14,7 @@ import fs from "node:fs";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { Keypair } from "@stellar/stellar-sdk";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const server = path.join(repo, ".next", "standalone", "server.js");
@@ -27,6 +28,7 @@ const freePort = () =>
     s.on("error", reject);
   });
 
+const SEP10_KEY = Keypair.random();
 let base;
 let child;
 let log = "";
@@ -37,7 +39,9 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [server], {
     cwd: path.dirname(server),
-    env: { ...process.env, PORT: String(port), HOSTNAME: "127.0.0.1" },
+    // A throwaway SEP-10 key, made fresh for this run, so the stellar.toml
+    // route can be checked. Never funded, never used anywhere else.
+    env: { ...process.env, PORT: String(port), HOSTNAME: "127.0.0.1", SEP10_SIGNING_SECRET: SEP10_KEY.secret() },
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout.on("data", (d) => (log += d));
@@ -114,5 +118,48 @@ describe("BF-M-08 / G4-CSP: what the production server sends", () => {
     assert.equal(res.status, 200);
     baseline(res);
     assert.deepEqual(directives(res.headers.get("content-security-policy") ?? "").get("frame-ancestors"), ["'none'"]);
+  });
+});
+
+// Checklist item 6: a visitor with no wallet and no sign-in can read every
+// project page. No cookie is sent, nothing is stubbed in the browser, and the
+// response must be the page itself, not a redirect or a sign-in wall.
+describe("Public reading needs no wallet and no sign-in", () => {
+  for (const page of ["/", "/projects", "/projects/12", "/projects/does-not-exist"]) {
+    test(`${page} loads with no cookies and no wallet`, async () => {
+      const res = await fetch(base + page, { redirect: "manual", headers: { cookie: "" } });
+      assert.equal(res.status, 200, `${page} answered ${res.status} ${res.headers.get("location") ?? ""}`);
+      assert.equal(res.headers.get("location"), null);
+      const html = await res.text();
+      assert.doesNotMatch(html, /Sign in to (view|read|continue)/i, "a sign-in wall on a public page");
+    });
+  }
+
+  test("the wallet session endpoint says 'nobody' rather than refusing", async () => {
+    const res = await fetch(`${base}/api/auth/sep10/session`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { address: null });
+  });
+});
+
+// Checklist items 1 and 2 against the production server.
+describe("SEP-1: /.well-known/stellar.toml", () => {
+  test("is served as text/plain with CORS * and lists the SEP-10 endpoint and signing public key", async () => {
+    const res = await fetch(`${base}/.well-known/stellar.toml`, { redirect: "manual" });
+    assert.equal(res.headers.get("access-control-allow-origin"), "*");
+    assert.match(res.headers.get("content-type") ?? "", /^text\/plain/);
+    baseline(res);
+    const body = await res.text();
+    // 503 only when the build had no NEXT_PUBLIC_APP_URL (the home domain).
+    if (res.status === 503) {
+      assert.match(body, /not configured/);
+      return;
+    }
+    assert.equal(res.status, 200);
+    assert.match(body, /^NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"$/m);
+    assert.match(body, /^WEB_AUTH_ENDPOINT = "https?:\/\/[^"]+\/api\/auth\/sep10"$/m);
+    assert.match(body, new RegExp(`^SIGNING_KEY = "${SEP10_KEY.publicKey()}"$`, "m"));
+    assert.doesNotMatch(body, /ACCOUNTS/);
+    assert.doesNotMatch(body, /\bS[A-Z2-7]{55}\b/, "a secret seed in the toml");
   });
 });

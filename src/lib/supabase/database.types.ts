@@ -1032,6 +1032,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      consume_sep10_challenge: {
+        Args: { p_account: string; p_expires_at: string; p_hash: string }
+        Returns: boolean
+      }
       campaign_reserve_usdc_claim: {
         Args: {
           p_amount_stroops: number
