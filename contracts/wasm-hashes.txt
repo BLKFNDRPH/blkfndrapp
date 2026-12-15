@@ -1,0 +1,19 @@
+# sha256 of each contract wasm from the reproducible container build
+# (bash scripts/reproducible-build.sh; Dockerfile.contracts pins
+# rust:1.81.0-slim-bookworm@sha256:f9fb6bdb0483de4ade93b262a3f6cf8c2985fca1d34784914bbcabd5a34d3197,
+# linux/amd64). The hashed file is target/wasm32-unknown-unknown/release/<name>.wasm,
+# the plain cargo release output with no `stellar contract optimize` step.
+#
+# CI rebuilds and fails if any line differs. Refresh this file in the same
+# commit as any change to the contract sources, Cargo.toml, Cargo.lock or
+# rust-toolchain.toml:
+#   bash scripts/reproducible-build.sh && cp target/reproducible/wasm-hashes.txt contracts/wasm-hashes.txt
+# (then put this header back). See docs/reproducible-build.md.
+09093d63a24d6dde373a8a0e2e8559399364653ef74c0d4a7b82e0576b598a74  blkfndr_admin.wasm
+696c184c7d2efebb6ec9ae22a259b052a555ce290c05405c276f5094c86ea5d1  blkfndr_attestation.wasm
+75c35433296eea090f6bb59faa3c73425c0eeb614e8334125426d6326fb3919c  blkfndr_factory.wasm
+3a57c1c98517ff11c16466e29e07a6b7e0278556c7dc9c2e749ffca5c8c55d25  blkfndr_identity.wasm
+795219e82c169bf0d209abe24e210c0bb2605a3c7178e9410f9325fbf5cbcd13  blkfndr_operations.wasm
+2c1947668c448196147ae5bc294016a2c66598ab52090012064d809604d766ca  blkfndr_report_anchor.wasm
+a07bc16f6aaa7a6c8b35da4213b05d39c1577d5eda2bf5a7acbf1792aa0b96ab  blkfndr_treasury.wasm
+279f6d777ee69c6031fd0e28abae27fec3f430108e2dc9e3ce7499f9e650f726  blkfndr_vault.wasm

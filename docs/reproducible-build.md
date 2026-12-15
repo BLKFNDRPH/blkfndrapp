@@ -77,7 +77,30 @@ It prints `MATCH` and exits 0 when every contract hash is identical, and
 otherwise prints the differing lines and exits 1. Comment lines, blank lines
 and CRLF line endings in either file are ignored.
 
+## Committed hashes
+
+[`contracts/wasm-hashes.txt`](../contracts/wasm-hashes.txt) holds the expected
+hash of every contract for the source in the same commit. CI's contracts job
+builds in the container and then runs
+
+```bash
+bash scripts/reproducible-build.sh --compare contracts/wasm-hashes.txt --no-build
+```
+
+so a push fails if the build stops being reproducible, or if the contract
+source, `Cargo.toml`, `Cargo.lock` or `rust-toolchain.toml` changed without the
+file being refreshed. To refresh it, rebuild and copy the new
+`target/reproducible/wasm-hashes.txt` over the hash lines, in the same commit
+as the source change. Test-only changes (`src/test.rs`) do not change any wasm.
+
+`.gitattributes` keeps `*.rs`, `*.toml`, `*.lock` and `*.sh` at LF in every
+checkout, so a Windows clone feeds the build and bash the same bytes as CI.
+
 ## Check the chain
+
+The full procedure for comparing a deployed factory, the vault wasm it stores
+and each vault instance with the source build is in
+[docs/sprint-2/baseline/verify-code.md](sprint-2/baseline/verify-code.md).
 
 The factory instantiates every project vault from one wasm hash. Read it
 either from the app (`GET /api/vault-wasm-hash`, the hash the homepage shows,

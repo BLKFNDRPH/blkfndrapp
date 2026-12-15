@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Every push to any branch, and every pull request, builds and tests.
   push:
-    branches: [main]
   pull_request:
 
 concurrency:
@@ -94,17 +94,17 @@ jobs:
     name: Soroban contracts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
         with:
           # Kept in step with rust-toolchain.toml.
           toolchain: "1.81.0"
           targets: wasm32-unknown-unknown
           components: clippy, rustfmt
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build wasm artifacts
         # Must run before the tests: the factory's deployment tests need
@@ -126,6 +126,14 @@ jobs:
         # this run's wasm-hashes.txt (docs/reproducible-build.md).
         run: bash scripts/reproducible-build.sh
 
+      - name: Compare with the committed hashes
+        # contracts/wasm-hashes.txt is the source build's hash set, committed
+        # with the source. CI fails when this run's container build differs
+        # from it: either the build stopped being reproducible, or the contract
+        # source changed without the file being refreshed (see
+        # docs/reproducible-build.md, Committed hashes).
+        run: bash scripts/reproducible-build.sh --compare contracts/wasm-hashes.txt --no-build
+
       - name: Record build hashes
         # A reviewer checks the deployed contract against these.
         run: |
@@ -146,8 +154,10 @@ jobs:
 
       - name: Upload wasm artifacts
         # wasm/*.wasm from the container build, wasm-hashes.txt (what a
-        # second machine compares against) and build-info.txt.
-        uses: actions/upload-artifact@v4
+        # second machine compares against) and build-info.txt. Uploaded even
+        # when the comparison above fails, so the differing wasm can be read.
+        if: success() || failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: soroban-contracts
           path: target/reproducible/

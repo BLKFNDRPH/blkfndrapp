@@ -1979,3 +1979,294 @@ fn return_bond_is_refused_once_the_bond_is_forfeited() {
     assert_eq!(s.vault.try_return_bond(), Err(Ok(Error::InvalidStatus.into())));
     assert_eq!(s.token.balance(&s.builder), 0);
 }
+
+// ── Sprint 2 baseline: one vault through the whole lifecycle ──────────────
+//
+// docs/sprint-2/baseline/test-map.md maps each operation in the Business Logic
+// document (lock_bond, stake, end_funding, open_vote, vote, finalize_vote,
+// claim, close) to the live entrypoint and to the test that covers it. The
+// test below runs them in order on one vault with uneven stakes, and checks
+// after every call who signed it, the event it emitted and where the money
+// went. The `gap_` tests after it pin down live behaviour that differs from
+// the documented rules (docs/sprint-2/baseline/gaps.md); they assert what the
+// contract does today, so a change to that behaviour shows up here first.
+
+/// The vault's last event with these two topics, from the latest invocation.
+fn vault_event(s: &Setup, a: soroban_sdk::Symbol, b: soroban_sdk::Symbol) -> Option<Val> {
+    let topics: Vec<Val> = (a, b).into_val(&s.env);
+    let mut found = None;
+    use soroban_sdk::testutils::Events as _;
+    for (contract, t, data) in s.env.events().all().iter() {
+        if contract == s.vault_address && t == topics {
+            found = Some(data);
+        }
+    }
+    found
+}
+
+/// The addresses whose own authorization the latest invocation required.
+fn signers(env: &Env) -> std::vec::Vec<Address> {
+    env.auths().into_iter().map(|(address, _)| address).collect()
+}
+
+#[test]
+fn lifecycle_bond_stake_vote_release_forfeit_claim_close() {
+    use soroban_sdk::symbol_short;
+
+    let s = setup(); // goal 300 in three tranches of 100, bond 15, fee 10
+
+    // lock_bond: initialize takes the bond and the flat fee in one call, signed
+    // by the factory and the builder.
+    let posted: (u64, i128) = vault_event(&s, symbol_short!("BOND"), symbol_short!("POSTED"))
+        .expect("BOND POSTED event")
+        .into_val(&s.env);
+    assert_eq!(posted, (42, BOND));
+    assert_eq!(s.token.balance(&s.vault_address), BOND);
+    assert_eq!(s.vault.get_state(), VaultState::Raising);
+
+    // stake: four backers with uneven amounts, so pro-rata shares truncate.
+    let dave = Address::generate(&s.env);
+    s.minter.mint(&dave, &(1_000 * UNIT));
+    let stakes: [(&Address, i128); 4] = [
+        (&s.alice, 97 * UNIT),
+        (&s.bob, 61 * UNIT),
+        (&s.carol, 59 * UNIT),
+        (&dave, 83 * UNIT),
+    ];
+    let mut raised = 0i128;
+    for (backer, amount) in stakes {
+        s.vault.contribute(backer, &amount);
+        raised += amount;
+        assert_eq!(signers(&s.env), std::vec![backer.clone()]);
+        let ev: (u64, Address, i128, i128) =
+            vault_event(&s, symbol_short!("DEPOSIT"), symbol_short!("CONTRIB"))
+                .expect("DEPOSIT CONTRIB event")
+                .into_val(&s.env);
+        assert_eq!(ev, (42, backer.clone(), amount, raised));
+        assert_eq!(s.vault.get_balance(backer), amount);
+    }
+    assert_eq!(raised, GOAL);
+    assert_eq!(s.token.balance(&s.vault_address), GOAL + BOND);
+
+    // end_funding: there is no separate call; the stake that reaches the goal
+    // closes the raise in the same transaction.
+    let funded: (u64, i128) = vault_event(&s, symbol_short!("VAULT"), symbol_short!("FUNDED"))
+        .expect("VAULT FUNDED event")
+        .into_val(&s.env);
+    assert_eq!(funded, (42, GOAL));
+    assert_eq!(s.vault.get_state(), VaultState::Funded);
+    assert!(s.vault.try_contribute(&s.alice, &(5 * UNIT)).is_err(), "raise is closed");
+
+    // open_vote (milestone 1): the builder's signature only.
+    let opened_at = s.env.ledger().timestamp();
+    s.vault.open_milestone_vote(&1u32);
+    assert_eq!(signers(&s.env), std::vec![s.builder.clone()]);
+    let ev: (u64, u32, u64, u64) =
+        vault_event(&s, symbol_short!("MILESTN"), symbol_short!("VOTEOPEN"))
+            .expect("VOTEOPEN event")
+            .into_val(&s.env);
+    assert_eq!(ev, (42, 1, opened_at, opened_at + VOTING_WINDOW));
+
+    // vote: weight is the stake capped at 20% of the raise (60).
+    let cap = GOAL / 5;
+    let mut running = 0i128;
+    for (backer, stake) in [(&s.alice, 97 * UNIT), (&s.bob, 61 * UNIT), (&dave, 83 * UNIT)] {
+        s.vault.approve_milestone(backer, &1u32);
+        assert_eq!(signers(&s.env), std::vec![backer.clone()]);
+        let weight = if stake < cap { stake } else { cap };
+        running += weight;
+        let ev: (u64, u32, Address, i128, i128) =
+            vault_event(&s, symbol_short!("MILESTN"), symbol_short!("APPROVE"))
+                .expect("APPROVE event")
+                .into_val(&s.env);
+        assert_eq!(ev, (42, 1, backer.clone(), weight, running));
+    }
+    assert_eq!(
+        s.vault.try_approve_milestone(&s.alice, &1u32),
+        Err(Ok(Error::AlreadyVoted.into())),
+        "a stakeholder votes once per milestone"
+    );
+
+    // finalize as Approved: release_milestone is permissionless and pays the
+    // tranche to the builder in the same call.
+    s.vault.release_milestone(&1u32);
+    assert!(signers(&s.env).is_empty(), "release needs nobody's signature");
+    let ev: (u64, u32, i128, i128) =
+        vault_event(&s, symbol_short!("MILESTN"), symbol_short!("RELEASE"))
+            .expect("RELEASE event")
+            .into_val(&s.env);
+    assert_eq!(ev, (42, 1, 100 * UNIT, 100 * UNIT));
+    assert_eq!(s.token.balance(&s.builder), 100 * UNIT);
+    assert_eq!(s.token.balance(&s.vault_address), 200 * UNIT + BOND);
+    assert_eq!(s.vault.get_state(), VaultState::Active);
+
+    // open_vote and vote (milestone 2): one approval, short of the bar.
+    s.vault.open_milestone_vote(&2u32);
+    s.vault.approve_milestone(&s.alice, &2u32);
+    assert_eq!(
+        s.vault.try_settle_lapsed_milestone(&2u32),
+        Err(Ok(Error::VotingWindowNotElapsed.into())),
+        "no finalize before the window ends"
+    );
+
+    // finalize as Failed with forfeiture: settle_lapsed_milestone, anyone,
+    // after the window. The bond stays in the vault for the stakeholders.
+    advance(&s.env, VOTING_WINDOW);
+    assert_eq!(
+        s.vault.try_approve_milestone(&s.bob, &2u32),
+        Err(Ok(Error::VotingClosed.into()))
+    );
+    s.vault.settle_lapsed_milestone(&2u32);
+    assert!(signers(&s.env).is_empty(), "finalize needs nobody's signature");
+    let failed: (u64, u32, i128, i128) =
+        vault_event(&s, symbol_short!("MILESTN"), symbol_short!("FAILED"))
+            .expect("MILESTN FAILED event")
+            .into_val(&s.env);
+    assert_eq!(failed, (42, 2, cap, GOAL));
+    let slashed: (u64, i128) = vault_event(&s, symbol_short!("BOND"), symbol_short!("SLASHED"))
+        .expect("BOND SLASHED event")
+        .into_val(&s.env);
+    assert_eq!(slashed, (42, BOND));
+    assert_eq!(s.vault.get_state(), VaultState::Refunding);
+    assert_eq!(s.token.balance(&s.builder), 100 * UNIT, "the builder keeps only tranche 1");
+
+    // Completion record: written by the finalize call, before any claim.
+    let record = s.registry.get_record(&s.vault_address);
+    assert_eq!(record.outcome, RegistryOutcome::FailedWithForfeiture);
+    assert_eq!(record.milestones_total, 3);
+    assert_eq!(record.milestones_approved, 1);
+    assert_eq!(record.total_raised, GOAL);
+    assert_eq!(record.bond_posted, BOND);
+
+    // claim: each stakeholder pulls stake * (unreleased + bond) / raised,
+    // rounded down; the last claimant also takes the rounding dust.
+    let pot = 200 * UNIT + BOND;
+    let mut paid = 0i128;
+    for (i, (backer, stake)) in stakes.iter().enumerate() {
+        let share = stake * (200 * UNIT) / GOAL + stake * BOND / GOAL;
+        let before = s.token.balance(backer);
+        s.vault.claim_refund(backer);
+        assert_eq!(signers(&s.env), std::vec![(*backer).clone()]);
+        let got = s.token.balance(backer) - before;
+        let ev: (u64, Address, i128) =
+            vault_event(&s, symbol_short!("DEPOSIT"), symbol_short!("REFUND"))
+                .expect("DEPOSIT REFUND event")
+                .into_val(&s.env);
+        assert_eq!(ev, ((42u64), (*backer).clone(), got));
+        if i + 1 < stakes.len() {
+            assert_eq!(got, share);
+        } else {
+            assert!(got >= share && got - share < 10, "dust is a few stroops, got {}", got - share);
+        }
+        paid += got;
+        assert_eq!(
+            s.vault.try_claim_refund(backer),
+            Err(Ok(Error::NoFundsToRefund.into())),
+            "a claim is made once"
+        );
+    }
+    assert_eq!(paid, pot, "claims plus dust equal what the vault held");
+
+    // close: there is no close entrypoint. The last claim leaves the vault
+    // empty, and the record written at finalize is never amended.
+    assert_eq!(s.token.balance(&s.vault_address), 0);
+    assert!(s.vault.get_info().bond_returned);
+    s.vault.settle();
+    let after = s.registry.get_record(&s.vault_address);
+    assert_eq!(after.outcome, RegistryOutcome::FailedWithForfeiture);
+    assert_eq!(after.closed_at, record.closed_at);
+    assert_eq!(s.vault.get_state(), VaultState::Refunding);
+}
+
+#[test]
+fn finalize_and_release_calls_need_no_signature() {
+    let s = setup();
+    fund_evenly(&s);
+    s.vault.open_milestone_vote(&1u32);
+    s.vault.approve_milestone(&s.alice, &1u32);
+    s.vault.approve_milestone(&s.bob, &1u32);
+    s.vault.approve_milestone(&s.carol, &1u32);
+
+    // No authorization at all is supplied for these calls.
+    s.env.mock_auths(&[]);
+    s.vault.release_milestone(&1u32);
+    assert_eq!(s.token.balance(&s.builder), 100 * UNIT);
+
+    s.env.mock_all_auths();
+    s.vault.open_milestone_vote(&2u32);
+    advance(&s.env, VOTING_WINDOW);
+    s.env.mock_auths(&[]);
+    s.vault.settle_lapsed_milestone(&2u32);
+    assert_eq!(s.vault.get_state(), VaultState::Refunding);
+}
+
+#[test]
+fn staking_is_refused_before_the_bond_is_locked() {
+    // A vault exists with state only once initialize has taken the bond, so a
+    // deployed but uninitialized vault refuses stakes.
+    let env = Env::default();
+    env.mock_all_auths();
+    let vault_address = env.register(BlkfndrVault, ());
+    let vault = BlkfndrVaultClient::new(&env, &vault_address);
+    let alice = Address::generate(&env);
+    assert_eq!(
+        vault.try_contribute(&alice, &(100 * UNIT)),
+        Err(Ok(Error::NotInitialized.into()))
+    );
+}
+
+#[test]
+fn a_milestone_that_was_not_opened_cannot_be_voted_or_finalized() {
+    let s = setup();
+    fund_evenly(&s);
+    s.vault.open_milestone_vote(&1u32);
+    assert_eq!(
+        s.vault.try_approve_milestone(&s.alice, &2u32),
+        Err(Ok(Error::VotingNotOpen.into()))
+    );
+    assert_eq!(
+        s.vault.try_release_milestone(&2u32),
+        Err(Ok(Error::VotingNotOpen.into()))
+    );
+    assert_eq!(
+        s.vault.try_settle_lapsed_milestone(&2u32),
+        Err(Ok(Error::VotingNotOpen.into()))
+    );
+}
+
+/// Gap, rule 7: the documents say the builder cannot stake in their own
+/// vault. The live vault accepts it, and the stake carries a vote.
+#[test]
+fn gap_rule_7_the_builder_can_stake_in_their_own_vault() {
+    let s = setup();
+    s.minter.mint(&s.builder, &(100 * UNIT));
+    s.vault.contribute(&s.builder, &(100 * UNIT));
+    assert_eq!(s.vault.get_balance(&s.builder), 100 * UNIT);
+    assert!(s.vault.get_voting_weight(&s.builder) > 0);
+}
+
+/// Gap, rule 9: the documents say milestones are voted strictly in order. The
+/// live vault lets the builder open any milestone first.
+#[test]
+fn gap_rule_9_a_later_milestone_can_be_opened_first() {
+    let s = setup();
+    fund_evenly(&s);
+    s.vault.open_milestone_vote(&3u32);
+    s.vault.approve_milestone(&s.alice, &3u32);
+    s.vault.approve_milestone(&s.bob, &3u32);
+    s.vault.approve_milestone(&s.carol, &3u32);
+    s.vault.release_milestone(&3u32);
+    assert_eq!(s.token.balance(&s.builder), GOAL - 2 * (GOAL / 3));
+}
+
+/// Gap, rule 10: the documents say one vote at a time per vault. The live
+/// vault lets several milestone votes run at once.
+#[test]
+fn gap_rule_10_two_votes_can_be_open_at_once() {
+    let s = setup();
+    fund_evenly(&s);
+    s.vault.open_milestone_vote(&1u32);
+    s.vault.open_milestone_vote(&2u32);
+    assert!(s.vault.get_milestone_vote(&1u32).2);
+    assert!(s.vault.get_milestone_vote(&2u32).2);
+}
