@@ -7,6 +7,7 @@ import {
   isSameOrigin,
   jwtSecret,
   loadAccountFromHorizon,
+  notConfiguredReason,
   sep10Config,
   sessionCookieOptions,
   Sep10NotConfigured,
@@ -64,7 +65,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     if (err instanceof Sep10Error) return json({ error: err.message }, 400);
     if (err instanceof Sep10NotConfigured) {
-      console.error("[SEP-10] not configured");
+      console.error(`[SEP-10] not configured: ${notConfiguredReason(err)}`);
       return json({ error: "Wallet sign-in is not available right now" }, 503);
     }
     console.error("[SEP-10] challenge failed");
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
       return json({ error: err.message, code: err.code }, err.code === "expired" ? 401 : 400);
     }
     if (err instanceof Sep10NotConfigured) {
-      console.error("[SEP-10] not configured");
+      console.error(`[SEP-10] not configured: ${notConfiguredReason(err)}`);
       return json({ error: "Wallet sign-in is not available right now" }, 503);
     }
     console.error("[SEP-10] verify failed");
