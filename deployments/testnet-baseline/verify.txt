@@ -1,0 +1,5 @@
+On-chain code against contracts/wasm-hashes.txt, 2026-12-15T07:09:20Z
+what                               on-chain sha256                                                  matches
+factory                            75c35433296eea090f6bb59faa3c73425c0eeb614e8334125426d6326fb3919c yes (factory CAUCV5NZET4LMLIIBAB76TXB2CRKHRK4DSXHLQJXQ622GDBG4OZYHNZP)
+vault                              279f6d777ee69c6031fd0e28abae27fec3f430108e2dc9e3ce7499f9e650f726 yes (vault wasm stored by the factory)
+vault                              279f6d777ee69c6031fd0e28abae27fec3f430108e2dc9e3ce7499f9e650f726 yes (vault instance CBZQHIC5OYJC44A5ECAVKVAZOIT7KZKWXRYVPZ72ZIGKMLEOS5PTPWBF)

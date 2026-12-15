@@ -69,9 +69,11 @@ fetching an instance, `stellar contract fetch --network testnet --wasm-hash
 
 **On a Testnet deployment built from source.** `scripts/baseline-lifecycle.sh`
 deploys a test factory from the container build, runs the lifecycle and then
-performs the three comparisons above. Its output will be in
-`deployments/testnet-baseline/verify.txt` (created by the Testnet run, not yet
-committed); see [testnet-run.md](testnet-run.md).
+performs the three comparisons above. Run on 2026-12-15, all three match:
+the test factory `CAUCV5NZ…HNZP` is `75c35433…919c` (`blkfndr_factory.wasm`),
+and both the vault wasm it stores and the vault instance `CBZQHIC5…PWBF` are
+`279f6d77…f726` (`blkfndr_vault.wasm`). See
+`deployments/testnet-baseline/verify.txt` and [testnet-run.md](testnet-run.md).
 
 **On the live blkfndr.com contracts (2026-12-15).** They do not match:
 

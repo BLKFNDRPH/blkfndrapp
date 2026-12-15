@@ -77,7 +77,8 @@ OUTCOME_FAILED_WITH_FORFEITURE=1
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 st() { "${STELLAR}" "$@"; }
-addr() { st keys address "$1"; }
+# The Windows build of the CLI ends its lines with \r; strip it everywhere.
+addr() { st keys address "$1" | tr -d '\r'; }
 
 tx_ledger() {
   curl -s -X POST "${RPC_URL}" -H 'Content-Type: application/json' \
@@ -130,7 +131,7 @@ deploy() {
   fi
   hash=$(hash_from "${err}"); rm -f "${err}"
   [[ -n "${hash}" ]] && log_tx "${label}" "${hash}"
-  printf '%s' "${out}" | tail -1
+  printf '%s' "${out}" | tr -d '\r' | tail -1
 }
 
 read_() {
@@ -176,19 +177,21 @@ done
 ASSET="BLUSD:$(addr bl-issuer)"
 echo "Test asset ${ASSET}" >&2
 err=$(mktemp)
-if TOKEN=$(st contract asset deploy --asset "${ASSET}" --source bl-issuer --network "${NETWORK}" 2>"${err}" | tail -1); then
+if TOKEN=$(st contract asset deploy --asset "${ASSET}" --source bl-issuer --network "${NETWORK}" 2>"${err}" | tr -d '\r' | tail -1); then
   hash=$(hash_from "${err}"); [[ -n "${hash}" ]] && log_tx "setup: wrap ${ASSET%%:*} as a Stellar Asset Contract" "${hash}"
 else
-  TOKEN=$(st contract id asset --asset "${ASSET}" --network "${NETWORK}")
+  TOKEN=$(st contract id asset --asset "${ASSET}" --network "${NETWORK}" | tr -d '\r')
 fi
 rm -f "${err}"
 echo "  SAC ${TOKEN}" >&2
 
-# Trustline and a payment from the issuer, per account that holds BLUSD.
-for spec in builder:20 s1:100 s2:100 s3:100 s4:100; do
+# Trustline and a payment from the issuer, per account that holds BLUSD. The
+# deployer is the test factory's fee wallet, so it needs a trustline too.
+for spec in deployer:0 builder:20 s1:100 s2:100 s3:100 s4:100; do
   who="${spec%%:*}"; amount="${spec#*:}"
   out=$(st tx new change-trust --source "bl-${who}" --line "${ASSET}" --network "${NETWORK}" 2>&1)
   log_tx "setup: bl-${who} trusts ${ASSET%%:*}" "$(sig_hash "${out}")"
+  [[ "${amount}" -gt 0 ]] || continue
   out=$(st tx new payment --source bl-issuer --destination "$(addr "bl-${who}")" \
     --asset "${ASSET}" --amount "$(( amount * UNIT ))" --network "${NETWORK}" 2>&1)
   log_tx "setup: issue ${amount} ${ASSET%%:*} to bl-${who}" "$(sig_hash "${out}")"
@@ -199,7 +202,7 @@ done
 DEPLOYER=$(addr bl-deployer)
 echo "Contracts (from ${WASM}, voting window ${WINDOW}s)" >&2
 err=$(mktemp)
-VAULT_WASM_HASH=$(st contract upload --wasm "${WASM}/blkfndr_vault.wasm" --source bl-deployer --network "${NETWORK}" 2>"${err}" | tail -1)
+VAULT_WASM_HASH=$(st contract upload --wasm "${WASM}/blkfndr_vault.wasm" --source bl-deployer --network "${NETWORK}" 2>"${err}" | tr -d '\r' | tail -1)
 hash=$(hash_from "${err}"); rm -f "${err}"
 [[ -n "${hash}" ]] && log_tx "deploy: upload the vault wasm" "${hash}"
 expect "uploaded vault wasm is the source build" "${VAULT_WASM_HASH}" "$(committed_hash blkfndr_vault.wasm)"
