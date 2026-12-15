@@ -9,6 +9,7 @@ import { IS_PRACTICE_NETWORK } from "@/lib/network";
 import { preferencesFor } from "@/lib/data/email-preferences";
 import { renderNotificationEmail } from "@/lib/email/render";
 import { isEmailSwitch, type EmailCategory } from "@/lib/email/categories";
+import { emailSender } from "@/lib/email/sender";
 
 /**
  * Sends the notifications queued for email, through Resend.
@@ -32,7 +33,6 @@ import { isEmailSwitch, type EmailCategory } from "@/lib/email/categories";
  */
 
 const RESEND_URL = "https://api.resend.com/emails";
-const DEFAULT_FROM = "BLKFNDR <notifications@blkfndr.com>";
 const MAX_PER_RUN = 50;
 const MAX_ATTEMPTS = 5;
 const FRESH_FOR_MS = 24 * 60 * 60 * 1000;
@@ -176,7 +176,8 @@ export async function sendNotificationEmails(
   if (!origin) {
     return { ...result, status: "skipped", detail: "NEXT_PUBLIC_APP_URL is not set, so emails would have no links." };
   }
-  const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
+  const { from, problem: senderProblem } = emailSender(process.env.EMAIL_FROM);
+  if (senderProblem) console.warn(`[notification-emails] ${senderProblem}`);
 
   const { data, error } = await admin
     .from("notifications")
