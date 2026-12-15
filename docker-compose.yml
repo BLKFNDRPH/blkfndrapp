@@ -221,6 +221,21 @@ services:
       # "BLKFNDR <notifications@blkfndr.com>".
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - EMAIL_FROM=${EMAIL_FROM:-}
+
+      # ── SEP-10 wallet sign-in (required for /auth and stellar.toml, SECRET) ─
+      # SEP10_SIGNING_SECRET: a Stellar secret seed used ONLY to sign SEP-10
+      # challenges. Never fund it, never make it a signer, admin or funder of
+      # any vault, the factory or any account. stellar.toml publishes its
+      # public key as SIGNING_KEY.
+      # SEP10_JWT_SECRET: at least 32 random bytes (openssl rand -base64 48).
+      # SEP10_CLIENT_IP_HEADER: header the proxy in front always overwrites
+      # with the real client IP (cf-connecting-ip behind Cloudflare). Unset
+      # means one shared rate-limit bucket for every caller.
+      # Runtime, not build args: a redeploy picks them up.
+      - SEP10_SIGNING_SECRET=${SEP10_SIGNING_SECRET:-}
+      - SEP10_JWT_SECRET=${SEP10_JWT_SECRET:-}
+      - SEP10_CLIENT_IP_HEADER=${SEP10_CLIENT_IP_HEADER:-}
+      - SEP10_TRUST_CF_IP=${SEP10_TRUST_CF_IP:-}
     volumes:
       - next-cache:/app/.next/cache
     networks:
