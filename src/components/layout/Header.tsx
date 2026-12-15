@@ -40,6 +40,7 @@ import {
   useAdminStatus,
 } from "@/context/BlockchainContext";
 import { WalletButton } from "../auth/WalletButton";
+import { WalletSignInButton } from "../auth/WalletSignInButton";
 import StaticBLKFNDR from "./StaticBLKFNDR";
 import { useFreighterWallet } from "@/context/FreighterWalletContext";
 import type { Project } from "@/lib/types";
@@ -467,6 +468,9 @@ export default function Header() {
               {user && <NotificationBell />}
               {user && <WalletButton />}
               {!user && <ThemeButton className="hidden min-[950px]:inline-flex" />}
+              {/* SEP-10 wallet sign-in: the address is the identity, so it is
+                  offered with or without an email account. */}
+              <WalletSignInButton />
               <AuthButton />
             </div>
           </>

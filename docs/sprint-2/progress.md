@@ -81,8 +81,8 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 |---|---|---|---|---|
 | 2.1 | Risk report on the project page before the stake step; re-run on listing change | ⬜ | — | — |
 | 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | ⬜ | — | — |
-| 2.3 | SEP-1 `stellar.toml` | ⬜ | — | — |
-| 2.4 | SEP-10 challenge/response for wallet linking | ⬜ | — | — |
+| 2.3 | SEP-1 `stellar.toml` | 🟡 built, not merged or deployed | — | `scripts/header-delivery.test.mjs`; live check pending, see [sep10-testing.md](../sep10-testing.md) |
+| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 built, not merged or deployed | — | `src/lib/sep10/*.test.ts`; Testnet sign-in pending |
 | 2.5 | Governance handover rehearsed on the reference deployment | ⬜ | — | — |
 | 2.6 | Funnel view | ⬜ | — | — |
 | 2.7 | First live onboarding session | ⬜ | — | — |

@@ -21,6 +21,11 @@ export const ROUTES = {
   // Anyone. Reads of public data, the auth round trip, and the email link.
   "GET /api/auth/session": "public",
   "POST /api/auth/logout": "public",
+  "GET /api/auth/sep10": "public", // SEP-10 challenge; anyone may ask, rate limited
+  "POST /api/auth/sep10": "public", // the signed challenge is the credential
+  "GET /api/auth/sep10/session": "public", // answers { address: null } when signed out
+  "DELETE /api/auth/sep10/session": "public", // clears only the caller's own cookie; same-origin check
+  "GET /.well-known/stellar.toml": "public", // SEP-1, public by definition
   "POST /api/email/unsubscribe": "public", // the signed token in the link is the credential
   "GET /api/health": "public",
   "GET /api/images/[cid]": "public",

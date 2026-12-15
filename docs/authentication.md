@@ -7,8 +7,9 @@ blkfndr keeps three questions apart, and answers each from a different place:
 | Who are you? | Supabase Auth (email and password, or Google) | The Supabase session cookie, verified on the server |
 | May you use the admin console, and for what? | The `platform_admins` roster | Postgres, read fresh on every request through `my_role()` |
 | Which Stellar account is yours? | A Freighter signature challenge | `profiles.stellar_public_key`, written only after the signature checks out |
+| Which wallet is this browser signed in with? | SEP-10 Web Authentication (any SEP-10 wallet; Freighter in the app) | The httpOnly `blkfndr-wallet-session` cookie, an HS256 token whose `sub` is the G-address. No account or password. See [sep10-testing.md](sep10-testing.md) |
 
-Signing in never touches a wallet, and linking a wallet never signs anyone in. Stakeholders, builders and owners sign every on-chain action in their own Freighter wallet. The platform holds no key over stakeholder funds or votes. The only keys it holds are the KYC attestors' signing keys, which can write identity attestations and nothing else (see [Managed attestor keys](#managed-attestor-keys)).
+Email or Google sign-in never touches a wallet, and linking a wallet never signs anyone in to an email account. SEP-10 wallet sign-in is separate: the wallet address is the identity, it has its own session cookie, and server code reads it with `getWalletSession()` / `requireWalletSession()` from `src/lib/sep10/server.ts`. `/api/auth/logout` clears both sessions. Stakeholders, builders and owners sign every on-chain action in their own Freighter wallet. The platform holds no key over stakeholder funds or votes. The only keys it holds are the KYC attestors' signing keys, which can write identity attestations and nothing else (see [Managed attestor keys](#managed-attestor-keys)).
 
 ---
 
