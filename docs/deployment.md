@@ -250,6 +250,7 @@ ones compose reads.
 | `NEXT_PUBLIC_HORIZON_URL` | No | [network.ts](../src/lib/network.ts) | Defaults to `https://horizon-testnet.stellar.org`, or `https://horizon.stellar.org` on Mainnet |
 | `NEXT_PUBLIC_APP_URL` | Yes in production | [auth/app-origin.ts](../src/lib/auth/app-origin.ts) | Public origin, `https://` included. Must match the Supabase Site URL. Read only by the server, but still inlined at build |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | No | [ProjectLocation.tsx](../src/components/project/ProjectLocation.tsx) | Unset shows a Maps link instead of an embedded map. Restrict the key by HTTP referrer, since every visitor can read it |
+| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | No, but phones can't connect without it | [wallet-api.ts](../src/lib/wallet/wallet-api.ts) | Reown (WalletConnect) project id from https://dashboard.reown.com. Lets phones connect Varial's or LOBSTR's app, and computers connect a phone wallet by QR code. Add this site's domains to the project's allowed domains. Also opens the CSP to Reown's hosts. Unset: other wallets (LOBSTR, xBull, Albedo, Varial's extension) still work |
 
 Token contract addresses are derived from the asset and network, not looked up,
 and differ between testnet and mainnet:

@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getNetwork, signTransaction } from "@stellar/freighter-api";
+import {
+  chooseWalletWithKit,
+  forgetWalletKit,
+  getNetwork,
+  signTransaction,
+  walletConnectConfigured,
+} from "@/lib/wallet/wallet-api";
 import { KeyRound, Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -59,10 +65,16 @@ export function WalletSignInButton() {
     };
   }, []);
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(async (otherWallet = false) => {
     setBusy(true);
     setFailure(null);
     try {
+      if (otherWallet) {
+        // Stellar Wallets Kit's picker: LOBSTR, xBull, Albedo, or a phone's
+        // wallet app over WalletConnect. Closing it is not an error.
+        const chosen = await chooseWalletWithKit();
+        if (chosen.error || !chosen.address) return;
+      }
       const signedIn = await signInWithWallet({
         networkName: NETWORK_NAME,
         otherNetworkName: OTHER_NETWORK_NAME,
@@ -97,6 +109,7 @@ export function WalletSignInButton() {
     setBusy(true);
     try {
       await signOutWallet(window.fetch.bind(window));
+      await forgetWalletKit();
       setFailure(null);
       setAddress(null);
       setOpen(false);
@@ -173,9 +186,12 @@ export function WalletSignInButton() {
             )}
           </div>
         )}
-        <Button size="sm" className="w-full gap-2" onClick={signIn} disabled={busy}>
+        <Button size="sm" className="w-full gap-2" onClick={() => signIn()} disabled={busy}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {busy ? "Waiting for your wallet…" : failure ? "Sign in again" : "Sign in"}
+        </Button>
+        <Button variant="outline" size="sm" className="w-full" onClick={() => signIn(true)} disabled={busy}>
+          {walletConnectConfigured() ? "Use another wallet or a phone app" : "Use another wallet"}
         </Button>
       </PopoverContent>
     </Popover>

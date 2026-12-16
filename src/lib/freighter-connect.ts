@@ -4,7 +4,7 @@ import {
   isAllowed,
   isConnected,
   requestAccess,
-} from "@stellar/freighter-api";
+} from "@/lib/wallet/wallet-api";
 // The same passphrase the signing clients use, from network.ts rather than
 // stellar-clients so this module, which AuthContext loads on every page,
 // doesn't pull in every contract binding with it.

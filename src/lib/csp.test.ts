@@ -77,3 +77,19 @@ test("images come from named hosts, not any https URL", () => {
   assert.ok(!img.includes("https:") && !img.includes("*"));
   assert.ok(img.includes("https://gateway.pinata.cloud"));
 });
+
+test("WalletConnect hosts are allowed only when a project id is set", () => {
+  const off = buildCsp(base);
+  assert.ok(!off.includes("walletconnect") && !off.includes("reown"));
+  const on = directives(buildCsp({ ...base, walletConnect: true }));
+  assert.ok(on.get("connect-src")!.includes("wss://relay.walletconnect.org"));
+  assert.ok(on.get("frame-src")!.includes("https://verify.walletconnect.org"));
+  assert.ok(!on.get("frame-src")!.includes("'none'"));
+  assert.ok(on.get("font-src")!.includes("https://fonts.reown.com"));
+  const both = directives(buildCsp({ ...base, walletConnect: true, mapsEmbed: true })).get("frame-src")!;
+  assert.ok(both.includes("https://www.google.com") && both.includes("https://secure.walletconnect.org"));
+});
+
+test("the wallet picker's logos load", () => {
+  assert.ok(directives(buildCsp(base)).get("img-src")!.includes("https://stellar.creit.tech"));
+});

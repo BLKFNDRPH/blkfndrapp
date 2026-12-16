@@ -285,6 +285,16 @@ Details that matter:
 
 After a link or unlink, the UI calls `refreshUser()` so `AuthContext` picks up the new linked wallet.
 
+### Other wallets and phones (Stellar Wallets Kit)
+
+Varial's extension is not the only way in. Every wallet call goes through [src/lib/wallet/wallet-api.ts](../src/lib/wallet/wallet-api.ts), which has the shape of `@stellar/freighter-api`. By default it calls the extension directly, as before. When the person picks **Another Stellar wallet** in the setup flow, or **Use another wallet** in wallet sign-in, [Stellar Wallets Kit](https://stellarwalletskit.dev) opens its picker. From then on the same calls go to the wallet chosen there: LOBSTR, xBull, Albedo, Hana and the rest, or a phone's wallet app over WalletConnect. The choice is kept in `localStorage` (`blkfndr.walletMode`, plus the kit's own keys) until the person disconnects.
+
+- Linking, signing and SEP-10 sign-in are unchanged. The same one-time code, the same signer checks (`requireSignedBy`), and the same error messages apply, because the kit reports refusals with the same codes (-4 is a decline).
+- **Phones.** A phone has no extensions. The setup flow's phone card offers **Choose your wallet app** (WalletConnect) when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set, and otherwise only the reminder to finish on a computer. Albedo also works in a phone browser with nothing installed.
+- **Bundle.** The kit, including Reown's WalletConnect modal, is imported only when the picker is first opened, or when a returning visitor last used it.
+- **CSP.** The picker's logo hosts are always allowed. Reown's relay, RPC, verify frame, modal API and font are allowed only when the project id is set ([csp.ts](../src/lib/csp.ts)).
+- **Dependencies.** The kit pins `zod` 3 inside `@reown/appkit-wallet`, which the audit gate refuses (GHSA-mrhx-c7xc-m3w5). An npm override gives that package the app's `zod` 4. It only uses plain schemas, for Reown's email and social login, which the kit does not use. Other overrides fix peer ranges so that `npm sbom` passes.
+
 ### Column grants: the write-only defense
 
 `linkWallet` writes through the service-role client because [20261007100549_profiles_column_grants.sql](../supabase/migrations/20261007100549_profiles_column_grants.sql) revokes the table-wide `UPDATE` on `profiles` from `authenticated` and grants back only `display_name` and `avatar_url`. With it applied, the signature challenge is the only way to set `stellar_public_key`.

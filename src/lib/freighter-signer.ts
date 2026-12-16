@@ -3,7 +3,7 @@
 import {
   signTransaction as freighterSignTransaction,
   signAuthEntry as freighterSignAuthEntry,
-} from "@stellar/freighter-api";
+} from "@/lib/wallet/wallet-api";
 import { NETWORK_PASSPHRASE } from "@/lib/stellar-clients";
 import { shortenAddress } from "@/lib/utils";
 

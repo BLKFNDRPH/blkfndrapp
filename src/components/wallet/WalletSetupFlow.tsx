@@ -11,6 +11,7 @@ import {
   Loader2,
   RefreshCw,
   Smartphone,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useFreighterWallet } from "@/context/FreighterWalletContext";
@@ -29,6 +30,7 @@ import {
   walletInstalled,
   walletNetworkMatches,
 } from "@/lib/freighter-connect";
+import { forgetWalletKit, walletConnectConfigured } from "@/lib/wallet/wallet-api";
 import { remindMeToSetUpWallet } from "@/app/actions";
 
 /**
@@ -41,10 +43,14 @@ import { remindMeToSetUpWallet } from "@/app/actions";
  * done. Phase 1 wraps today's Varial connect, so the one wallet offered is
  * Varial, named wherever the person acts in it.
  *
- * Phones have no browser extensions, so a phone gets step 1 and then a plain
- * card saying wallets on phones aren't supported yet, with a reminder it can
- * leave for itself on a computer. It never sees an install checklist it can't
- * follow.
+ * Phones have no browser extensions, so a phone gets step 1 and then one
+ * card: connect a wallet app on the phone (Varial's or LOBSTR's app over
+ * WalletConnect, through Stellar Wallets Kit), or leave itself a reminder to
+ * finish on a computer. It never sees an install checklist it can't follow.
+ * Without a WalletConnect project id the phone card offers only the reminder.
+ *
+ * A computer can also pick "another Stellar wallet" (LOBSTR, xBull, Albedo, a
+ * phone app by QR code) instead of Varial's extension.
  *
  * Nothing here moves money. Connecting lets the site see the wallet address and
  * links the wallet to the account with a one-time code the wallet signs.
@@ -95,6 +101,19 @@ function failureOf(error: unknown): Failure {
   return { message, fix: "retry" };
 }
 
+/** A failed connect through the Stellar Wallets Kit picker. */
+function kitFailureOf(error: unknown): Failure | null {
+  // Closing the picker, or saying no in the wallet, is not a failure to show.
+  if (error instanceof WalletConnectError && error.code === "declined") return null;
+  if (error instanceof WalletConnectError) {
+    return {
+      message: `Your wallet didn't connect${error.detail ? ` (${error.detail})` : ""}. Nothing happened. Try again, or pick another wallet.`,
+      fix: "retry",
+    };
+  }
+  return failureOf(error);
+}
+
 function Dots({ step }: { step: number }) {
   return (
     <div className="flex items-center gap-1.5" role="img" aria-label={`Step ${step} of ${STEPS}`}>
@@ -129,7 +148,8 @@ export function WalletSetupFlow({
   doneLabel?: string;
 }) {
   const { user, login, refreshUser } = useAuth();
-  const { login: connectWallet } = useFreighterWallet();
+  const { login: connectWallet, loginWithOtherWallet } = useFreighterWallet();
+  const kitOnPhone = walletConnectConfigured();
   const isPhone = useMediaQuery("(hover: none) and (pointer: coarse)");
 
   const [step, setStep] = useState(1);
@@ -190,12 +210,36 @@ export function WalletSetupFlow({
     setConnecting(true);
     setFailure(null);
     try {
+      // This button is Varial's extension: drop a wallet chosen through the
+      // kit earlier, so the extension is what answers.
+      await forgetWalletKit();
       const linked = await connectWallet();
       await refreshUser();
       setAddress(typeof linked === "string" ? linked : null);
       setStep(5);
     } catch (error) {
       setFailure(failureOf(error));
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  /** Any other wallet, or a phone's wallet app, through Stellar Wallets Kit. */
+  const connectOther = async () => {
+    if (!user) {
+      login();
+      return;
+    }
+    onStart?.();
+    setConnecting(true);
+    setFailure(null);
+    try {
+      const linked = await loginWithOtherWallet();
+      await refreshUser();
+      setAddress(typeof linked === "string" ? linked : null);
+      setStep(5);
+    } catch (error) {
+      setFailure(kitFailureOf(error));
     } finally {
       setConnecting(false);
     }
@@ -255,16 +299,42 @@ export function WalletSetupFlow({
       <div className="space-y-4 text-left">
         {header}
         <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
-          <p className="flex items-center gap-2 font-semibold">
-            <Smartphone className="h-4 w-4" aria-hidden="true" />
-            Wallets on phones aren&apos;t supported yet
-          </p>
-          <p className="text-sm text-muted-foreground">
-            For now you can set up a wallet on a computer; staking, voting and refunds then work from
-            there.
-          </p>
+          {kitOnPhone ? (
+            <>
+              <p className="flex items-center gap-2 font-semibold">
+                <Smartphone className="h-4 w-4" aria-hidden="true" />
+                Connect a wallet app on this phone
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Use Varial&apos;s or LOBSTR&apos;s app, or another Stellar wallet app. Pick it from the list; your
+                wallet app opens to approve the connection, then asks you to sign a one-time code. Nothing is
+                moved or charged.
+              </p>
+              <Button type="button" className="h-10 w-full" onClick={connectOther} disabled={connecting} aria-busy={connecting}>
+                {connecting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+                {connecting ? "Waiting for your wallet app…" : user ? "Choose your wallet app" : "Sign in first"}
+              </Button>
+              {failure && !connecting && (
+                <p role="alert" className="text-sm text-destructive">
+                  {failure.message}
+                </p>
+              )}
+              <p className="pt-1 text-sm text-muted-foreground">No wallet app? You can set one up on a computer instead.</p>
+            </>
+          ) : (
+            <>
+              <p className="flex items-center gap-2 font-semibold">
+                <Smartphone className="h-4 w-4" aria-hidden="true" />
+                Wallets on phones aren&apos;t supported yet
+              </p>
+              <p className="text-sm text-muted-foreground">
+                For now you can set up a wallet on a computer; staking, voting and refunds then work from
+                there.
+              </p>
+            </>
+          )}
           {user && (
-            <Button type="button" className="h-10 w-full" onClick={remind} disabled={reminder === "saving" || reminder === "saved"}>
+            <Button type="button" variant={kitOnPhone ? "outline" : "default"} className="h-10 w-full" onClick={remind} disabled={reminder === "saving" || reminder === "saved"}>
               {reminder === "saving" && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
               {reminder === "saved" ? (reminderTo ? "Link sent" : "Reminder saved") : "Send me the link"}
             </Button>
@@ -337,6 +407,26 @@ export function WalletSetupFlow({
                 Connect
               </button>
             </p>
+          </div>
+          <div className="space-y-3 rounded-xl border border-border p-4">
+            <div>
+              <p className="flex items-center gap-2 font-medium">
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+                Another Stellar wallet
+              </p>
+              <p className="text-sm text-muted-foreground">
+                LOBSTR, xBull, Albedo and others{kitOnPhone ? ", or the wallet app on your phone by QR code" : ""}.
+              </p>
+            </div>
+            <Button type="button" variant="outline" className="h-10 w-full" onClick={connectOther} disabled={connecting} aria-busy={connecting}>
+              {connecting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+              {connecting ? "Waiting for your wallet…" : "Choose a wallet"}
+            </Button>
+            {failure && !connecting && (
+              <p role="alert" className="text-sm text-destructive">
+                {failure.message}
+              </p>
+            )}
           </div>
           <button type="button" onClick={() => setStep(1)} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             Back
