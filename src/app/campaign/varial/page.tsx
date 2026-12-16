@@ -40,8 +40,11 @@ export default function FreighterGuidePage() {
         <h1 className="font-headline text-3xl font-bold tracking-tight">Set up Varial on Testnet</h1>
         <p className="mt-3 text-muted-foreground">
           Varial (called Freighter until October 2026) is a Stellar wallet that runs as a browser extension on a computer. It holds your
-          keys on your device; BLKFNDR never sees them. Phones aren&apos;t supported yet, so use a
-          desktop browser (Chrome, Brave, Edge or Firefox).
+          keys on your device; BLKFNDR never sees them. This guide is for a desktop browser (Chrome,
+          Brave, Edge or Firefox).
+          {process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
+            ? " On a phone, install Varial's or LOBSTR's app instead and connect it from your wallet settings: choose your wallet app from the list."
+            : " Phones aren't supported yet."}
         </p>
       </header>
 

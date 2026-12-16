@@ -54,6 +54,9 @@ ARG NEXT_PUBLIC_APP_URL
 # Optional. Unset means project locations render as a Maps link instead of an
 # embedded map, which is a supported mode rather than a degraded one.
 ARG NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+# Optional. Unset leaves WalletConnect (phone wallet apps) out of the wallet
+# picker; the other wallets still work.
+ARG NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
 ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -69,6 +72,7 @@ ENV NEXT_PUBLIC_SOROBAN_RPC_URL=$NEXT_PUBLIC_SOROBAN_RPC_URL
 ENV NEXT_PUBLIC_HORIZON_URL=$NEXT_PUBLIC_HORIZON_URL
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+ENV NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=$NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 
 # Fail the build rather than ship a container that cannot reach its database.
 # These are inlined into the client bundle, so an empty value is not recoverable

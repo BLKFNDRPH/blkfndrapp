@@ -93,6 +93,9 @@ services:
         # Optional. Unset renders project locations as a Google Maps link
         # instead of an embedded map — a supported mode, not a broken one.
         - NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        # Optional. The Reown (WalletConnect) project id that lets phones
+        # connect a wallet app. Unset leaves WalletConnect out of the picker.
+        - NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=${NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID:-}
 
     restart: unless-stopped
     ports:

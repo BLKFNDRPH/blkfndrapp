@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, type ReactNode } from "react";
-import { signMessage } from "@stellar/freighter-api";
+import { chooseWalletWithKit, forgetWalletKit, signMessage } from "@/lib/wallet/wallet-api";
 import {
   connectFreighterWallet,
   getFreighterAddressIfAvailable,
@@ -102,6 +102,10 @@ export const FreighterWalletProvider = ({
     } catch {
       // Without storage the disconnect lasts for this page only.
     }
+    // A wallet connected through Stellar Wallets Kit (a phone over
+    // WalletConnect, xBull, Albedo…) is let go too, so the next connect asks
+    // which wallet again and an open WalletConnect session is closed.
+    await forgetWalletKit();
     setFreighterWalletAddress(null);
   };
 
@@ -268,6 +272,25 @@ export const FreighterWalletProvider = ({
     }
   };
 
+  /**
+   * Connect a wallet other than Varial's extension: the Stellar Wallets Kit
+   * picker opens, and the wallet chosen there is linked exactly as the
+   * extension is (same one-time code, same checks). This is how a phone
+   * connects, through WalletConnect.
+   */
+  const loginWithOtherWallet = async () => {
+    setError(null);
+    const chosen = await chooseWalletWithKit();
+    if (chosen.error || !chosen.address) {
+      const detail = chosen.error?.message;
+      const closed = chosen.error?.code === -4 || /clos|cancel|reject|declin|denied/i.test(detail ?? "");
+      const connectError = new WalletConnectError(closed ? "declined" : "unavailable", detail);
+      if (!closed) setError(connectError.message);
+      throw connectError;
+    }
+    return login();
+  };
+
   return (
     <FreighterWalletContext.Provider
       value={{
@@ -275,6 +298,7 @@ export const FreighterWalletProvider = ({
         error,
         disconnectWallet,
         login,
+        loginWithOtherWallet,
       }}
     >
       {children}

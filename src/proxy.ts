@@ -43,6 +43,7 @@ export async function proxy(request: NextRequest) {
     horizonUrl: HORIZON_URL,
     friendbotUrl: FRIENDBOT_URL,
     mapsEmbed: Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY),
+    walletConnect: Boolean(process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID),
     dev: process.env.NODE_ENV === "development",
   });
   const cspHeader =
