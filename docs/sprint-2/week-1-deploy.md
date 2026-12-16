@@ -105,9 +105,10 @@ select status, count(*), max(created_at), max(error) from public.campaign_usdc_c
 
 ## 5. Turn on fee sponsorship (the last week 1 target)
 
-**D3 is decided** (16 Dec, project owner): use the defaults below, 20 sponsored
-transactions per account per UTC day and a 10 XLM daily budget. Leave the
-`SPONSOR_*` limits unset, or set them to these values. See [progress.md](progress.md) under Decisions.
+**D3 is decided** (16 Dec, project owner): the defaults below except the fee limit: 20 sponsored
+transactions per account per UTC day and a 10 XLM daily budget, plus
+`SPONSOR_MAX_FEE_STROOPS=10000000` (1 XLM per fee-bump). Leave the other
+`SPONSOR_*` limits unset. See [progress.md](progress.md) under Decisions.
 
 1. Make sure `OPS_FUNDING_SUBMITTER_SECRET` is set in the stack and that account
    holds enough testnet XLM for the daily budget. It is the same key the crons use.
@@ -118,7 +119,7 @@ transactions per account per UTC day and a 10 XLM daily budget. Leave the
    | `SPONSOR_ENABLED` | off | `true` turns it on |
    | `SPONSOR_PER_ACCOUNT_DAILY` | `20` | Sponsored transactions per account per UTC day |
    | `SPONSOR_DAILY_BUDGET_STROOPS` | `100000000` (10 XLM) | Total fees per UTC day |
-   | `SPONSOR_MAX_FEE_STROOPS` | `1000000` (0.1 XLM) | Most one fee-bump may bid |
+   | `SPONSOR_MAX_FEE_STROOPS` | `1000000` (0.1 XLM) | Most one fee-bump may bid. **Set `10000000` (1 XLM)**: stakes bid more than 0.1 XLM and are refused at the default |
 
 3. Update the stack (runtime variables: no rebuild).
 4. Sign in on https://blkfndr.com with a test account that has a linked wallet,
