@@ -141,7 +141,7 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 |---|---|---|---|---|
 | D1 | Which key signs report anchors: managed attestor key or ops key | Day 1 | A dedicated attestor key, not the ops key | 2026-11-25, project owner |
 | D2 | Selfie-match engine; selfies stored or discarded | End of week 1 | _open_ | — |
-| D3 | Fee sponsorship: daily cap per account, total budget | Before 1.6 ships | The built-in defaults: 20 sponsored transactions per account per UTC day, 10 XLM total fees per UTC day (`SPONSOR_DAILY_BUDGET_STROOPS=100000000`), at most 0.1 XLM per fee-bump | 2026-12-16, project owner |
+| D3 | Fee sponsorship: daily cap per account, total budget | Before 1.6 ships | 20 sponsored transactions per account per UTC day and 10 XLM total fees per UTC day (the defaults), and at most 1 XLM per fee-bump (`SPONSOR_MAX_FEE_STROOPS=10000000`; the 0.1 XLM default refused real stakes, which bid 0.13–0.82 XLM) | 2026-12-16, project owner; per-fee-bump limit raised the same day |
 | D4 | Owner signing dates in weeks 2 and 3 | End of week 1 | _open_ | — |
 | D5 | Risk band on-chain, or only the report hash | Day 1 | The report hash only; the band stays in the off-chain report | 2026-11-25, project owner |
 
@@ -178,4 +178,5 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-16 | Week 1 re-read against live state. 1.4 ✅ (campaign open, first USDC claim paid 15 Dec). Two-machine hashes ✅. 1.6 🔶: live but off until D3. Email sender fallback added. |
 | 2026-12-16 | Email blocker resolved: `EMAIL_FROM` fixed in the stack, notification emails sending (4 sent by 02:46 UTC, no failures since 15 Dec). |
 | 2026-12-16 | D3 decided: sponsorship uses the built-in defaults (20 per account per day, 10 XLM daily budget, 0.1 XLM max per fee-bump). 1.6 waits only on `SPONSOR_ENABLED=true` and a recorded fee-bump. |
+| 2026-12-16 | Sponsorship switched on; the first test stake was not sponsored (`sponsor_usage` empty). Recent stakes cost 0.13–0.82 XLM, above the 0.1 XLM per-fee-bump default, so D3 now allows up to 1 XLM per fee-bump (`SPONSOR_MAX_FEE_STROOPS=10000000`). The 10 XLM daily budget is unchanged, so it covers fewer stakes per day. |
 | 2026-11-24 | Day 1 checklist run. Checkout synced, CI green. Live state re-read and campaign baseline recorded (1.5). Builder-record reader and risk report schema written with tests, and the report-anchor interface drafted, on local branch `sprint-2/day-1` (uncommitted). |
