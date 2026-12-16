@@ -4,9 +4,9 @@
  * point is runImproveListingQuality in src/app/actions.ts, which requires a
  * signed-in caller first.
  *
- * @fileOverview The AI listing review: one chat request to an Ollama server
- * (OLLAMA_BASE_URL, self-hosted or Ollama Cloud) running a vision model. Ollama
- * holds the model's answer to the output schema below, and the reply is checked
+ * @fileOverview The AI listing review: one chat request to an Unsloth server
+ * (UNSLOTH_BASE_URL, see src/lib/ai/unsloth.ts) running a vision model. The
+ * server holds the model's answer to the output schema below, and the reply is checked
  * against that schema before anything returns it, so a malformed reply throws
  * instead of reaching the dialog.
  *
@@ -14,14 +14,12 @@
  */
 
 import { z } from 'zod';
-
-/** Used when OLLAMA_MODEL is unset. It has to read pictures. */
-const DEFAULT_MODEL = 'gemma4:12b';
+import { unslothBase, unslothChat } from '../../lib/ai/unsloth.ts';
 
 /**
- * A picture as FileReader.readAsDataURL writes it, in a format Ollama's vision
- * models read. Ollama refuses AVIF ("Failed to load image"), so a picture in
- * any other format is refused here, before a request is made.
+ * A picture as FileReader.readAsDataURL writes it, in one of the four common
+ * web formats. AVIF and HEIC are refused here, before a request is made: the
+ * model servers this has run on did not read them.
  */
 const IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/;
 
@@ -64,17 +62,11 @@ const ImproveListingQualityOutputSchema = z.object({
 });
 export type ImproveListingQualityOutput = z.infer<typeof ImproveListingQualityOutputSchema>;
 
-// The reply's JSON Schema. Ollama turns it into a grammar the model's output
-// has to follow, but the model never reads it there, so the prompt carries it
-// too, descriptions and all. $schema is left out as noise.
+// The reply's JSON Schema. The server turns it into a grammar the model's
+// output has to follow, but the model never reads it there, so the prompt
+// carries it too, descriptions and all. $schema is left out as noise.
 const replyJsonSchema: Record<string, unknown> = z.toJSONSchema(ImproveListingQualityOutputSchema);
 delete replyJsonSchema.$schema;
-
-/** The part of Ollama's /api/chat answer the review reads. */
-const OllamaChatReply = z.object({
-  message: z.object({ content: z.string() }),
-  done_reason: z.string().optional(),
-});
 
 function prompt(listing: ImproveListingQualityInput): string {
   return `You are an AI-powered listing quality tool that reviews project listings and provides suggestions for improvement and flags potential issues.
@@ -98,31 +90,17 @@ ${JSON.stringify(replyJsonSchema)}`;
 
 export async function improveListingQuality(input: ImproveListingQualityInput): Promise<ImproveListingQualityOutput> {
   const listing = ImproveListingQualityInputSchema.parse(input);
-  const base = process.env.OLLAMA_BASE_URL;
-  if (!base) throw new Error('OLLAMA_BASE_URL is not set, so the listing review is off');
-  const [, picture] = IMAGE_DATA_URI.exec(listing.imageUrl)!;
+  const base = unslothBase();
+  if (!base) throw new Error('UNSLOTH_BASE_URL is not set, so the listing review is off');
 
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
-  // Ollama Cloud takes a key, as can a proxy in front of a self-hosted server.
-  if (process.env.OLLAMA_API_KEY) headers.authorization = `Bearer ${process.env.OLLAMA_API_KEY}`;
-
-  const res = await fetch(`${base.replace(/\/+$/, '')}/api/chat`, {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    body: JSON.stringify({
-      model: process.env.OLLAMA_MODEL || DEFAULT_MODEL,
-      stream: false,
-      // The answer is held to the schema anyway; thinking first only adds time.
-      think: false,
-      format: replyJsonSchema,
-      messages: [{ role: 'user', content: prompt(listing), images: [picture] }],
-    }),
+  const { content } = await unslothChat(base, {
+    content: [
+      { type: 'text', text: prompt(listing) },
+      { type: 'image_url', image_url: { url: listing.imageUrl } },
+    ],
+    schema: replyJsonSchema,
+    schemaName: 'listing_review',
+    timeoutMs: TIMEOUT_MS,
   });
-  const body = await res.text();
-  if (!res.ok) throw new Error(`Ollama answered ${res.status}: ${body.slice(0, 500)}`);
-
-  const { message, done_reason } = OllamaChatReply.parse(JSON.parse(body));
-  if (!message.content) throw new Error(`Ollama returned no text (done reason ${done_reason ?? 'none'})`);
-  return ImproveListingQualityOutputSchema.parse(JSON.parse(message.content));
+  return ImproveListingQualityOutputSchema.parse(JSON.parse(content));
 }

@@ -202,18 +202,19 @@ services:
       - CAMPAIGN_USDC_DAILY_CAP=${CAMPAIGN_USDC_DAILY_CAP:-}
       - CAMPAIGN_USDC_DISTRIBUTOR_SECRET=${CAMPAIGN_USDC_DISTRIBUTOR_SECRET:-}
 
-      # ── Ollama (optional) ────────────────────────────────────────────────
-      # The AI listing review runs on an Ollama server with a vision model.
-      # Unset OLLAMA_BASE_URL means the review is off: every press fails with a
-      # toast. For Ollama on this Docker host, use
-      # http://host.docker.internal:11434 (the extra_hosts entry below makes
-      # that name work on Linux too) and have Ollama listen beyond loopback
-      # (OLLAMA_HOST=0.0.0.0 on the Ollama side). For Ollama Cloud, use
-      # https://ollama.com with OLLAMA_API_KEY. OLLAMA_MODEL unset means
-      # gemma4:12b; the server must have it pulled.
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
-      - OLLAMA_MODEL=${OLLAMA_MODEL:-}
-      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+      # ── Unsloth (optional) ───────────────────────────────────────────────
+      # The AI listing review and the risk reports' model findings run on an
+      # Unsloth server (its OpenAI-compatible API) with a vision model. Unset
+      # UNSLOTH_BASE_URL means the review is off (every press fails with a
+      # toast) and risk reports are rules-only. For Unsloth on this Docker
+      # host, use http://host.docker.internal:8888 (the extra_hosts entry below
+      # makes that name work on Linux too) and start it listening beyond
+      # loopback: unsloth run --model <repo>:<quant> -H 0.0.0.0 -p 8888
+      # --disable-tools. UNSLOTH_API_KEY is its sk-unsloth-… key. UNSLOTH_MODEL
+      # unset means the model the server has loaded.
+      - UNSLOTH_BASE_URL=${UNSLOTH_BASE_URL:-}
+      - UNSLOTH_API_KEY=${UNSLOTH_API_KEY:-}
+      - UNSLOTH_MODEL=${UNSLOTH_MODEL:-}
 
       # ── Email (optional) ─────────────────────────────────────────────────
       # Notifications are also emailed through Resend once a key is set. Set
@@ -243,7 +244,7 @@ services:
       - next-cache:/app/.next/cache
     networks:
       - blkfndr-network
-    # Lets OLLAMA_BASE_URL name an Ollama server on the Docker host as
+    # Lets UNSLOTH_BASE_URL name an Unsloth server on the Docker host as
     # host.docker.internal, which Docker Desktop provides and Linux does not.
     extra_hosts:
       - "host.docker.internal:host-gateway"

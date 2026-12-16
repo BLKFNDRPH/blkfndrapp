@@ -1,9 +1,10 @@
-// The listing review against a stand-in for Ollama's /api/chat: fetch is
-// replaced, so nothing here needs an Ollama server.
+// The listing review against a stand-in for Unsloth's OpenAI-compatible API:
+// fetch is replaced, so nothing here needs an Unsloth server.
 
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { improveListingQuality, type ImproveListingQualityInput } from "./improve-listing-quality.ts";
+import { forgetUnslothModel } from "../../lib/ai/unsloth.ts";
 
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const draft: ImproveListingQualityInput = {
@@ -19,25 +20,41 @@ const goodReply = {
   overallQualityScore: 72,
 };
 
-type Sent = { url: string; method?: string; headers: Headers; body: Record<string, any> };
+type Sent = { url: string; method?: string; headers: Headers; body: Record<string, any> | null };
 let sent: Sent[];
 const realFetch = globalThis.fetch;
-const ENV = ["OLLAMA_BASE_URL", "OLLAMA_MODEL", "OLLAMA_API_KEY"] as const;
+const ENV = ["UNSLOTH_BASE_URL", "UNSLOTH_MODEL", "UNSLOTH_API_KEY"] as const;
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 
-/** Ollama answers every request with `content` as the model's reply, or with `status` and an error. */
-function ollamaReplies(content: string, { status = 200, doneReason = "stop" } = {}) {
+const MODELS = [
+  { id: "qwen3-vl-8b-GGUF", loaded: false },
+  { id: "gemma-4-12b-it-GGUF", loaded: true },
+];
+
+/**
+ * Unsloth lists MODELS at /v1/models and answers every chat with `content` as
+ * the model's reply, or with `status` and an error.
+ */
+function unslothReplies(content: string, { status = 200, finishReason = "stop" } = {}) {
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
-    sent.push({ url: String(input), method: init?.method, headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
-    if (status !== 200) return Response.json({ error: content }, { status });
-    return Response.json({ model: "m", message: { role: "assistant", content }, done: true, done_reason: doneReason });
+    const url = String(input);
+    sent.push({ url, method: init?.method, headers: new Headers(init?.headers), body: init?.body ? JSON.parse(String(init.body)) : null });
+    if (url.endsWith("/v1/models")) return Response.json({ object: "list", data: MODELS });
+    if (status !== 200) return Response.json({ error: { message: content } }, { status });
+    return Response.json({
+      object: "chat.completion",
+      model: "m",
+      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: finishReason }],
+    });
   };
 }
+const chats = () => sent.filter((s) => s.url.endsWith("/v1/chat/completions"));
 
 beforeEach(() => {
   sent = [];
+  forgetUnslothModel();
   for (const k of ENV) delete process.env[k];
-  process.env.OLLAMA_BASE_URL = "http://ollama.test:11434/";
+  process.env.UNSLOTH_BASE_URL = "http://unsloth.test:8888/";
 });
 
 afterEach(() => {
@@ -48,43 +65,58 @@ afterEach(() => {
   }
 });
 
-test("one chat request to Ollama with the draft, the picture and the reply schema, and the reply comes back", async () => {
-  ollamaReplies(JSON.stringify(goodReply));
+test("one chat request to Unsloth with the draft, the picture and the reply schema, and the reply comes back", async () => {
+  unslothReplies(JSON.stringify(goodReply));
 
   assert.deepEqual(await improveListingQuality(draft), goodReply);
-  assert.equal(sent.length, 1);
-  const [{ url, method, headers, body }] = sent;
-  assert.equal(url, "http://ollama.test:11434/api/chat");
+  assert.deepEqual(sent.map((s) => s.url), ["http://unsloth.test:8888/v1/models", "http://unsloth.test:8888/v1/chat/completions"]);
+  const [{ method, headers, body }] = chats();
   assert.equal(method, "POST");
-  assert.equal(headers.get("authorization"), null, "no key unless OLLAMA_API_KEY is set");
+  assert.equal(headers.get("authorization"), null, "no key unless UNSLOTH_API_KEY is set");
 
-  assert.equal(body.model, "gemma4:12b");
+  assert.ok(body);
+  assert.equal(body.model, "gemma-4-12b-it-GGUF", "unset UNSLOTH_MODEL means the loaded model");
   assert.equal(body.stream, false);
-  assert.equal(body.think, false);
+  assert.equal(body.enable_tools, false);
   assert.equal(body.messages.length, 1);
   const [message] = body.messages;
   assert.equal(message.role, "user");
-  assert.deepEqual(message.images, [PICTURE], "the picture goes as bare Base64, without the data: prefix");
-  assert.match(message.content, /Title: Solar kiosk for the market\n/);
-  assert.match(message.content, /Funding Goal: 500\n/);
-  assert.ok(message.content.includes(JSON.stringify(body.format)), "the prompt carries the schema the output is held to");
+  const [text, picture] = message.content;
+  assert.equal(text.type, "text");
+  assert.deepEqual(picture, { type: "image_url", image_url: { url: draft.imageUrl } }, "the picture goes as its data: URL");
+  assert.match(text.text, /Title: Solar kiosk for the market\n/);
+  assert.match(text.text, /Funding Goal: 500\n/);
 
-  assert.equal(body.format.$schema, undefined);
-  assert.deepEqual(body.format.required, ["suggestions", "flags", "overallQualityScore"]);
-  assert.equal(body.format.properties.suggestions.maxItems, 10);
-  assert.deepEqual([body.format.properties.overallQualityScore.minimum, body.format.properties.overallQualityScore.maximum], [0, 100]);
+  const { type, json_schema } = body.response_format;
+  assert.equal(type, "json_schema");
+  assert.equal(json_schema.name, "listing_review");
+  assert.equal(json_schema.strict, true);
+  const schema = json_schema.schema;
+  assert.ok(text.text.includes(JSON.stringify(schema)), "the prompt carries the schema the output is held to");
+  assert.equal(schema.$schema, undefined);
+  assert.deepEqual(schema.required, ["suggestions", "flags", "overallQualityScore"]);
+  assert.equal(schema.properties.suggestions.maxItems, 10);
+  assert.deepEqual([schema.properties.overallQualityScore.minimum, schema.properties.overallQualityScore.maximum], [0, 100]);
 });
 
-test("OLLAMA_MODEL picks the model, and OLLAMA_API_KEY is sent as a bearer token", async () => {
-  process.env.OLLAMA_BASE_URL = "https://ollama.com";
-  process.env.OLLAMA_MODEL = "qwen3.8:latest";
-  process.env.OLLAMA_API_KEY = "test-ollama-key";
-  ollamaReplies(JSON.stringify(goodReply));
+test("the discovered model is asked for once, not on every review", async () => {
+  unslothReplies(JSON.stringify(goodReply));
+  await improveListingQuality(draft);
+  await improveListingQuality(draft);
+  assert.equal(sent.filter((s) => s.url.endsWith("/v1/models")).length, 1);
+  assert.equal(chats().length, 2);
+});
+
+test("UNSLOTH_MODEL picks the model, UNSLOTH_API_KEY goes as a bearer token, and a /v1 base works", async () => {
+  process.env.UNSLOTH_BASE_URL = "https://ai.example.test/v1/";
+  process.env.UNSLOTH_MODEL = "qwen3-vl-8b-GGUF";
+  process.env.UNSLOTH_API_KEY = "sk-unsloth-test";
+  unslothReplies(JSON.stringify(goodReply));
 
   await improveListingQuality(draft);
-  assert.equal(sent[0].url, "https://ollama.com/api/chat");
-  assert.equal(sent[0].body.model, "qwen3.8:latest");
-  assert.equal(sent[0].headers.get("authorization"), "Bearer test-ollama-key");
+  assert.deepEqual(sent.map((s) => s.url), ["https://ai.example.test/v1/chat/completions"], "no model lookup when UNSLOTH_MODEL is set");
+  assert.equal(sent[0].body?.model, "qwen3-vl-8b-GGUF");
+  assert.equal(sent[0].headers.get("authorization"), "Bearer sk-unsloth-test");
 });
 
 test("a reply that isn't JSON in the reply schema throws instead of reaching the dialog", async () => {
@@ -97,32 +129,33 @@ test("a reply that isn't JSON in the reply schema throws instead of reaching the
     "eleven suggestions": JSON.stringify({ ...goodReply, suggestions: Array(11).fill("More detail.") }),
   };
   for (const [what, content] of Object.entries(replies)) {
-    ollamaReplies(content);
+    unslothReplies(content);
     await assert.rejects(improveListingQuality(draft), Error, what);
   }
 });
 
-test("an empty reply throws with the done reason, and an Ollama error with its status and message", async () => {
-  ollamaReplies("", { doneReason: "length" });
-  await assert.rejects(improveListingQuality(draft), /no text \(done reason length\)/);
+test("an empty reply throws with the finish reason, and an Unsloth error with its status and message", async () => {
+  unslothReplies("", { finishReason: "length" });
+  await assert.rejects(improveListingQuality(draft), /no text \(finish reason length\)/);
 
-  ollamaReplies('model "gemma4:12b" not found, try pulling it first', { status: 404 });
-  await assert.rejects(improveListingQuality(draft), /Ollama answered 404: .*not found/);
+  unslothReplies("Invalid API key", { status: 401 });
+  await assert.rejects(improveListingQuality(draft), /Unsloth answered 401: .*Invalid API key/);
 });
 
-test("without OLLAMA_BASE_URL nothing is sent", async () => {
-  delete process.env.OLLAMA_BASE_URL;
-  ollamaReplies(JSON.stringify(goodReply));
-  await assert.rejects(improveListingQuality(draft), /OLLAMA_BASE_URL is not set/);
+test("without UNSLOTH_BASE_URL nothing is sent", async () => {
+  delete process.env.UNSLOTH_BASE_URL;
+  unslothReplies(JSON.stringify(goodReply));
+  await assert.rejects(improveListingQuality(draft), /UNSLOTH_BASE_URL is not set/);
   assert.equal(sent.length, 0);
 });
 
-test("a picture Ollama can't read, or text past the cap, is refused before anything is sent", async () => {
-  ollamaReplies(JSON.stringify(goodReply));
+test("a picture in another format, or text past the cap, is refused before anything is sent", async () => {
+  process.env.UNSLOTH_MODEL = "gemma-4-12b-it-GGUF";
+  unslothReplies(JSON.stringify(goodReply));
   const bad: Record<string, Partial<ImproveListingQualityInput>> = {
     "no picture": { imageUrl: "" },
     "a web address": { imageUrl: "https://example.com/kiosk.png" },
-    "AVIF, which Ollama refuses": { imageUrl: `data:image/avif;base64,${PICTURE}` },
+    "AVIF": { imageUrl: `data:image/avif;base64,${PICTURE}` },
     "HEIC": { imageUrl: `data:image/heic;base64,${PICTURE}` },
     "not an image": { imageUrl: `data:application/pdf;base64,${PICTURE}` },
     "not Base64": { imageUrl: "data:image/png,rawbytes" },
@@ -134,5 +167,5 @@ test("a picture Ollama can't read, or text past the cap, is refused before anyth
   for (const type of ["png", "jpeg", "webp", "gif"]) {
     await improveListingQuality({ ...draft, imageUrl: `data:image/${type};base64,${PICTURE}` });
   }
-  assert.equal(sent.length, 4, "only the four readable formats were sent");
+  assert.equal(sent.length, 4, "only the four accepted formats were sent");
 });
