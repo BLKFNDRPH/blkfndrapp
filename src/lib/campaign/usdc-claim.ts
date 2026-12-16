@@ -13,6 +13,8 @@ import {
   claimConfig,
   claimEligibility,
   claimGate,
+  distributorCanPay,
+  isUnderfunded,
   type BalanceLine,
   type ClaimRefusal,
 } from "@/lib/campaign/claim-rules";
@@ -147,6 +149,23 @@ export async function claimPracticeUsdc(userId: string): Promise<ClaimResult> {
   });
   if (refusal) return { ok: false, code: refusal };
 
+  // Check the dispenser can pay before holding a claim, so running dry reads as
+  // "run out" rather than a failed payment. Two claims racing for the last
+  // funds can both pass; the loser is caught as op_underfunded below.
+  let distributorBalances: BalanceLine[] | null;
+  try {
+    distributorBalances = await balancesOf(distributor.publicKey());
+  } catch (error) {
+    console.error("[campaign] Could not read the distributor account:", error);
+    return { ok: false, code: "unavailable" };
+  }
+  if (!distributorBalances || !distributorCanPay(distributorBalances, { code: asset.code, issuer: asset.issuer }, config.amount)) {
+    console.warn(
+      `[campaign] Distributor ${distributor.publicKey()} holds less than one claim (${config.amount} ${asset.code}). Top it up.`,
+    );
+    return { ok: false, code: "dispenser-empty" };
+  }
+
   // Admit the claim atomically: once per account, once per wallet, under the cap.
   const admin = createAdminClient();
   const { data: reserved, error: reserveError } = await admin.rpc("campaign_reserve_usdc_claim", {
@@ -197,6 +216,11 @@ export async function claimPracticeUsdc(userId: string): Promise<ClaimResult> {
     return { ok: true, txHash, amount: config.amount, wallet: wallet };
   } catch (error) {
     const codes = refusalCodes(error);
+    if (isUnderfunded(codes)) {
+      console.warn("[campaign] Distributor ran out mid-claim (op_underfunded). Top it up.");
+      await settle({ status: "failed", error: JSON.stringify(codes).slice(0, 500) });
+      return { ok: false, code: "dispenser-empty" };
+    }
     if (codes || !txHash) {
       // The network refused it, or it was never sent: nothing moved, so the
       // account and wallet are free to try again.
