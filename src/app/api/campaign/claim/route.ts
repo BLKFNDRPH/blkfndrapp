@@ -15,6 +15,7 @@ const STATUS: Record<ClaimRefusal, number> = {
   "no-account": 409,
   "no-trustline": 409,
   "daily-cap": 429,
+  "dispenser-empty": 503,
   unavailable: 503,
   "payment-failed": 502,
   "payment-pending": 202,

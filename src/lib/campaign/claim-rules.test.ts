@@ -7,7 +7,10 @@ import {
   claimConfig,
   claimEligibility,
   claimGate,
+  distributorCanPay,
   hasTrustline,
+  isUnderfunded,
+  type BalanceLine,
 } from "./claim-rules.ts";
 
 const ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
@@ -94,4 +97,31 @@ test("a wallet without the USDC trustline gets a clear code", () => {
 
 test("an unreadable asset refuses rather than guessing", () => {
   assert.equal(claimEligibility({ ...eligible, asset: null }), "unavailable");
+});
+
+const ASSET = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
+const usdc = (balance: string): BalanceLine => ({ asset_type: "credit_alphanum4", asset_code: ASSET.code, asset_issuer: ASSET.issuer, balance });
+
+test("the distributor can pay a claim it holds enough for, down to the exact amount", () => {
+  assert.equal(distributorCanPay([usdc("15.0000000")], ASSET, "5"), true);
+  assert.equal(distributorCanPay([usdc("5.0000000")], ASSET, "5"), true);
+  assert.equal(distributorCanPay([usdc("50702199.1234567")], ASSET, "100"), true);
+});
+
+test("the distributor says it has run out when it holds less than one claim", () => {
+  assert.equal(distributorCanPay([usdc("4.9999999")], ASSET, "5"), false);
+  assert.equal(distributorCanPay([usdc("0.0000000")], ASSET, "0.5"), false);
+});
+
+test("only the campaign's own USDC counts toward the distributor's balance", () => {
+  assert.equal(distributorCanPay([{ asset_type: "native", balance: "9999.9999700" }], ASSET, "5"), false);
+  assert.equal(distributorCanPay([{ ...usdc("500"), asset_issuer: "GOTHERISSUER" }], ASSET, "5"), false);
+  assert.equal(distributorCanPay([], ASSET, "5"), false);
+});
+
+test("op_underfunded from Horizon is recognised as an empty dispenser", () => {
+  assert.equal(isUnderfunded({ transaction: "tx_failed", operations: ["op_underfunded"] }), true);
+  assert.equal(isUnderfunded({ transaction: "tx_failed", operations: ["op_no_trust"] }), false);
+  assert.equal(isUnderfunded({ transaction: "tx_bad_seq" }), false);
+  assert.equal(isUnderfunded(undefined), false);
 });

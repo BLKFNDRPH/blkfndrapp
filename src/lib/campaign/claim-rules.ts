@@ -24,6 +24,7 @@ export type ClaimRefusal =
   | "no-account"
   | "no-trustline"
   | "daily-cap"
+  | "dispenser-empty"
   | "unavailable"
   | "payment-failed"
   | "payment-pending";
@@ -106,6 +107,32 @@ export function hasTrustline(
   );
 }
 
+/** Horizon balances are decimal strings with up to 7 places and any number of whole digits. */
+const BALANCE = /^\d+(\.\d{1,7})?$/;
+
+/**
+ * Whether the distributor holds enough of the asset for one more claim. Read
+ * before a claim is reserved, so an empty dispenser says it has run out instead
+ * of failing at the network with op_underfunded.
+ */
+export function distributorCanPay(
+  balances: BalanceLine[],
+  asset: { code: string; issuer: string },
+  amount: string,
+): boolean {
+  const line = balances.find(
+    (b) => b.asset_type !== "native" && b.asset_code === asset.code && b.asset_issuer === asset.issuer,
+  );
+  if (!line?.balance || !BALANCE.test(line.balance)) return false;
+  return amountToStroops(line.balance) >= amountToStroops(amount);
+}
+
+/** Whether Horizon's result codes say the sender lacked the funds for the payment. */
+export function isUnderfunded(codes: unknown): boolean {
+  const operations = (codes as { operations?: unknown } | null | undefined)?.operations;
+  return Array.isArray(operations) && operations.includes("op_underfunded");
+}
+
 /**
  * The per-person checks, once the wallet has been read. The database decides
  * "once per account and per wallet" and the daily cap atomically when it
@@ -140,6 +167,7 @@ export const CLAIM_MESSAGES: Record<ClaimRefusal, string> = {
   "no-account": "Your wallet isn't active on Testnet yet. Fund it with Friendbot first, then try again.",
   "no-trustline": "Your wallet has no USDC trustline yet. Add it, then try again.",
   "daily-cap": "Today's practice USDC has all been claimed. Try again tomorrow (UTC).",
+  "dispenser-empty": "The practice USDC dispenser has run out for now. Nothing was sent. Try again later.",
   unavailable: "We couldn't reach the Stellar network to check your wallet. Nothing was sent. Try again in a minute.",
   "payment-failed": "The network refused the payment. Nothing was sent. Try again in a minute.",
   "payment-pending":
