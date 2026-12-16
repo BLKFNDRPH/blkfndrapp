@@ -57,7 +57,7 @@ blkfndr treats that as a design constraint rather than a policy problem.
 | Database | Supabase (Postgres with Row Level Security) |
 | Auth | Supabase Auth (email/password, Google); Varial for wallet linking and signing |
 | Storage | Pinata (IPFS) for blueprints and listing media; private Supabase Storage for identity documents, deleted after the decision |
-| AI | A vision model on Ollama, for listing-quality review |
+| AI | A vision model on Unsloth, for listing-quality review and risk findings |
 
 Stellar is purpose-built for payments and asset issuance, which makes it a natural home for a protocol whose unit of work is a small stake that may come from anywhere.
 

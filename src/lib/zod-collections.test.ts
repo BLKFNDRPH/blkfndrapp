@@ -26,9 +26,13 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 2,
     why: "the model's reply: suggestions and flags are each .max(10)",
   },
+  "src/lib/ai/unsloth.ts": {
+    count: 2,
+    why: "the model server's answers: chat choices are .max(16), the model list .max(500)",
+  },
   "src/lib/risk/model.ts": {
     count: 1,
-    why: "the model's risk findings are .max(5), and the reply is held to the schema by Ollama",
+    why: "the model's risk findings are .max(5), and the reply is held to the schema by the model server",
   },
   "src/lib/risk/report.ts": {
     count: 1,
