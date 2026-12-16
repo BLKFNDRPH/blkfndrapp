@@ -12,7 +12,7 @@ this page covers only what week 1 still needs on the live site._
 | First risk reports on existing listings | Yes, 28 anchored | Nothing |
 | Campaign opens | Yes. `/campaign` live, first USDC claim paid 15 Dec | Keep the distributor funded (step 4) |
 | Same wasm hashes from two machines | Yes. This PC and the CI runner match | Nothing |
-| Onboarding path with sponsored fees | **No.** Code and table are live, but sponsorship is off | Decide D3, turn it on, record one fee-bump (step 5) |
+| Onboarding path with sponsored fees | **No.** Code and table are live, but sponsorship is off | D3 decided (defaults). Turn it on, record one fee-bump (step 5) |
 | Email (needed by the campaign) | **No.** Every send refused with `422 Invalid from` | Redeploy with the sender fix, fix `EMAIL_FROM` (step 3) |
 
 No new database migration comes with this release. The week 1 migrations
@@ -105,9 +105,9 @@ select status, count(*), max(created_at), max(error) from public.campaign_usdc_c
 
 ## 5. Turn on fee sponsorship (the last week 1 target)
 
-**First decide D3** (sprint plan): the per-account daily limit and the total
-daily budget. The defaults below are placeholders, not a decision. Record the
-answer in [progress.md](progress.md) under Decisions.
+**D3 is decided** (16 Dec, project owner): use the defaults below, 20 sponsored
+transactions per account per UTC day and a 10 XLM daily budget. Leave the
+`SPONSOR_*` limits unset, or set them to these values. See [progress.md](progress.md) under Decisions.
 
 1. Make sure `OPS_FUNDING_SUBMITTER_SECRET` is set in the stack and that account
    holds enough testnet XLM for the daily budget. It is the same key the crons use.
