@@ -42,7 +42,7 @@ export interface ApproveMilestoneParams extends MilestoneParams {
 }
 
 // Signing goes through freighterSigner, which checks what the wallet actually
-// returned. Passing Freighter's raw result to the SDK meant a dismissed popup
+// returned. Passing Varial's raw result to the SDK meant a dismissed popup
 // surfaced as "Cannot read properties of undefined (reading 'switch')".
 const signerFor = async (publicKey: string): Promise<Signer> =>
   (await import("@/lib/freighter-signer")).freighterSigner(publicKey);
@@ -162,7 +162,7 @@ export function useStellarContract() {
     (override?: string) => {
       const address = override || freighterWalletAddress;
       if (!address) {
-        throw new Error("Connect your Freighter wallet first.");
+        throw new Error("Connect your Varial wallet first.");
       }
       return address;
     },

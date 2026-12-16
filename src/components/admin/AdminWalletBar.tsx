@@ -41,7 +41,7 @@ export function AdminWalletBar({
 
   // Whether the console recognises this address, which is a different question
   // from whether the ledger will accept it. Both are worth showing: an admin
-  // with the wrong Freighter account selected and an admin with no wallet on
+  // with the wrong Varial account selected and an admin with no wallet on
   // file used to see the identical warning, with no way to tell which they were.
   useEffect(() => {
     let cancelled = false;
@@ -67,8 +67,8 @@ export function AdminWalletBar({
         description:
           err?.message ??
           (error?.includes("extension is not installed")
-            ? "Freighter is not installed in this browser."
-            : "Freighter did not return an address."),
+            ? "Varial is not installed in this browser."
+            : "Varial did not return an address."),
         variant: "destructive",
       });
     } finally {
@@ -139,7 +139,7 @@ export function AdminWalletBar({
                 {recognition?.mismatch ? (
                   <>
                     Your administrator record names a different address. This is
-                    usually the wrong account selected in Freighter — switch
+                    usually the wrong account selected in Varial — switch
                     accounts, or update the wallet on your entry under Console
                     Administrators if you have changed keys.
                   </>

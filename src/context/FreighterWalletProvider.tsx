@@ -54,7 +54,7 @@ export const FreighterWalletProvider = ({
 }) => {
   // The address every transaction is built for and signed as. Only this
   // provider sets it. On load it comes from the account's linked wallet, or
-  // Freighter's active account when none is linked. After that it changes only
+  // Varial's active account when none is linked. After that it changes only
   // when the person connects, links or disconnects.
   const [freighterWalletAddress, setFreighterWalletAddress] = useState<
     string | null
@@ -151,7 +151,7 @@ export const FreighterWalletProvider = ({
 
       let signaturePayload: string | number[] = "";
       try {
-        // The passphrase tells Freighter which network the request is for. It
+        // The passphrase tells Varial which network the request is for. It
         // isn't part of what gets signed (SEP-53 hashes the message alone), so
         // the server's check of the signature is the same on every network.
         const signResult = await signMessage(message, {
@@ -209,7 +209,7 @@ export const FreighterWalletProvider = ({
           ?.signerAddress;
         if (signerAddress && signerAddress !== publicKey) {
           throw new Error(
-            "Your wallet is using a different account than the one linked here. Switch accounts in Freighter and try again.",
+            "Your wallet is using a different account than the one linked here. Switch accounts in Varial and try again.",
           );
         }
       } catch (signErr) {
@@ -226,7 +226,7 @@ export const FreighterWalletProvider = ({
           throw signErr;
         }
         throw new Error(
-          `Your wallet couldn't sign the code. Make sure Freighter is unlocked and on ${NETWORK_NAME}, then try again. Nothing was moved or charged.`,
+          `Your wallet couldn't sign the code. Make sure Varial is unlocked and on ${NETWORK_NAME}, then try again. Nothing was moved or charged.`,
         );
       }
 

@@ -48,13 +48,13 @@ import { WalletSetupFlow } from "@/components/wallet/WalletSetupFlow";
 export const WALLET_EXPLAINER =
   "A Stellar wallet holds the keys to your money. They live on your device, not with BLKFNDR. You'll use it to sign each stake, vote and refund.";
 
-const FREIGHTER_SITE = "https://freighter.app";
+const VARIAL_SITE = "https://varialwallet.com";
 
 const INSTALL_STEPS = [
-  "Install Freighter from freighter.app (free, in Chrome, Firefox, Brave or Edge).",
+  "Install Varial (formerly Freighter) from varialwallet.com (free, in Chrome, Firefox, Brave or Edge).",
   "Create a new wallet and set a password.",
   "Write down the recovery words on paper and keep them safe; nobody can restore them for you.",
-  ...(IS_PRACTICE_NETWORK ? ["Switch Freighter to Testnet."] : []),
+  ...(IS_PRACTICE_NETWORK ? ["Switch Varial to Testnet."] : []),
   "Come back here and press Check again.",
 ];
 
@@ -404,7 +404,7 @@ export function WalletPanel({
           {isConnecting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Waiting for Freighter...
+              Waiting for Varial...
             </>
           ) : (
             actionLabel
@@ -451,7 +451,7 @@ export function WalletPanel({
       {failure?.kind === "not-detected" && !isPhone && (
         <div className="rounded-xl border border-border bg-muted/20 p-4">
           <p className="text-sm font-semibold text-foreground">
-            We can&apos;t see Freighter yet
+            We can&apos;t see Varial yet
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             If it&apos;s installed, make sure it&apos;s unlocked. Otherwise, here is how to set it up.
@@ -468,9 +468,9 @@ export function WalletPanel({
           </ol>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Button variant="outline" size="sm" className="h-9 flex-1 gap-2" asChild>
-              <a href={FREIGHTER_SITE} target="_blank" rel="noopener noreferrer">
+              <a href={VARIAL_SITE} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                Open freighter.app
+                Open varialwallet.com
               </a>
             </Button>
             <Button

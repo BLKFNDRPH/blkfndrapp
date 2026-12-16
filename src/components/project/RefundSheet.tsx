@@ -196,7 +196,7 @@ export function RefundSheet({ project, onClose }: { project: Project; onClose: (
         {elsewhere ? (
           <p>
             Your stake is held by the wallet ending ...{linkedAddress.slice(-4)}, which isn&apos;t the
-            one connected now. Switch to that account in Freighter, then reopen this.
+            one connected now. Switch to that account in Varial, then reopen this.
           </p>
         ) : (
           <p>

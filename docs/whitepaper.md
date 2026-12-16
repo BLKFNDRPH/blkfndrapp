@@ -55,7 +55,7 @@ blkfndr treats that as a design constraint rather than a policy problem.
 | Network | Stellar — Soroban smart contracts, written in Rust |
 | Frontend | Next.js and React |
 | Database | Supabase (Postgres with Row Level Security) |
-| Auth | Supabase Auth (email/password, Google); Freighter for wallet linking and signing |
+| Auth | Supabase Auth (email/password, Google); Varial for wallet linking and signing |
 | Storage | Pinata (IPFS) for blueprints and listing media; private Supabase Storage for identity documents, deleted after the decision |
 | AI | A vision model on Ollama, for listing-quality review |
 

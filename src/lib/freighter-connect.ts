@@ -38,14 +38,14 @@ export type WalletConnectFailure =
 /** The plain-language sentence for each failure, one fix each. */
 export const WALLET_CONNECT_MESSAGES: Record<WalletConnectFailure, string> = {
   "not-detected":
-    "We can't see Freighter yet. Make sure it's installed and unlocked, then try again.",
+    "We can't see Varial yet. Make sure it's installed and unlocked, then try again.",
   declined:
-    "You didn't allow this site in Freighter. Nothing happened. Allow it to continue.",
+    "You didn't allow this site in Varial. Nothing happened. Allow it to continue.",
   locked:
-    "Your wallet is locked or has no account chosen. Unlock Freighter, pick an account, then try again.",
-  "wrong-network": `Your wallet is on ${OTHER_NETWORK_NAME}. Switch Freighter to ${NETWORK_NAME} in its settings, then try again.`,
+    "Your wallet is locked or has no account chosen. Unlock Varial, pick an account, then try again.",
+  "wrong-network": `Your wallet is on ${OTHER_NETWORK_NAME}. Switch Varial to ${NETWORK_NAME} in its settings, then try again.`,
   unavailable:
-    "Your wallet didn't respond. Make sure Freighter is unlocked, then try again.",
+    "Your wallet didn't respond. Make sure Varial is unlocked, then try again.",
 };
 
 /**
@@ -112,7 +112,7 @@ export function isWalletNotDetected(err: unknown): boolean {
   return err instanceof WalletConnectError && err.code === "not-detected";
 }
 
-/** Freighter's error envelope; -4 is the person declining. */
+/** Varial's error envelope; -4 is the person declining. */
 interface FreighterApiError {
   code?: number;
   message?: string;
@@ -150,7 +150,7 @@ export async function getFreighterAddressIfAvailable(): Promise<string | null> {
 }
 
 /**
- * Connect to Freighter and return the active public key.
+ * Connect to Varial and return the active public key.
  * Never uses isConnected() as a hard gate — it often false-negatives when the
  * extension is installed but still initializing.
  */

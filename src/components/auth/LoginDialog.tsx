@@ -81,7 +81,7 @@ export function LoginDialog({ isOpen, onClose }: LoginDialogProps) {
         </div>
 
         <p className="pt-2 text-center text-xs text-neutral-500">
-          Already use Freighter? Sign in first, then connect it from Settings.
+          Already use Varial? Sign in first, then connect it from Settings.
         </p>
       </DialogContent>
     </Dialog>

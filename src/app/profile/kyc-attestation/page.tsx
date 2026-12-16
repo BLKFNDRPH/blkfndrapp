@@ -443,7 +443,7 @@ export default function VerifyIdentityPage() {
           <p className="font-semibold">Your verification is on a different wallet</p>
           <p>
             It&apos;s attached to the wallet ending …{filed!.slice(-4)}, but the wallet set up on your
-            account now ends …{linked.slice(-4)}. Switch back to …{filed!.slice(-4)} in Freighter and set
+            account now ends …{linked.slice(-4)}. Switch back to …{filed!.slice(-4)} in Varial and set
             it up on your account again, or contact support to move the verification.
           </p>
           <div className="flex flex-wrap gap-2">

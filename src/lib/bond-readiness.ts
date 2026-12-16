@@ -57,7 +57,7 @@ export type BondReadiness =
       reason: "network-fee";
       /** XLM the wallet can spend: its balance less the reserve the network holds back. */
       spendable: number;
-      /** The most the launch can charge in XLM, as Freighter will show it. */
+      /** The most the launch can charge in XLM, as Varial will show it. */
       needed: number;
     };
 

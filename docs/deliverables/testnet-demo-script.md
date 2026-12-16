@@ -1,6 +1,6 @@
 # Testnet demo: script and shot list
 
-A recorded end-to-end demo on Stellar Testnet. A contributor stakes in a project with Freighter in a few taps, the indexer picks the stake up from the on-chain events, and the replay check shows that the events alone rebuild every vault's state.
+A recorded end-to-end demo on Stellar Testnet. A contributor stakes in a project with Varial in a few taps, the indexer picks the stake up from the on-chain events, and the replay check shows that the events alone rebuild every vault's state.
 
 **Length:** about 4 minutes. **Project:** #22, AniDry – Smart Hybrid Rice Dryer (`CDLU…RXAK`).
 
@@ -8,7 +8,7 @@ A recorded end-to-end demo on Stellar Testnet. A contributor stakes in a project
 
 | Target | Shot |
 |---|---|
-| A React web app with Freighter, where a contributor backs a project in a few taps | 2–4: six taps from the project list to a confirmed transaction |
+| A React web app with Varial, where a contributor backs a project in a few taps | 2–4: six taps from the project list to a confirmed transaction |
 | A lightweight indexer that reconstructs vault state from on-chain events | 5–6: the Record tab and total update from the stored event, and the replay check rebuilds all vaults from events and matches the chain |
 | A recorded end-to-end testnet demo | The whole video, with the transaction opened on Stellar Expert |
 
@@ -24,8 +24,8 @@ I walked the flow on the live site (then testnetv2.blkfndr.com; `blkfndr.com` si
   2. **Stake from $5**
   3. **$25** preset
   4. **Review and sign**
-  5. **Open Freighter**
-  6. **Confirm** in Freighter
+  5. **Open Varial**
+  6. **Confirm** in Varial
 
   That is 4 taps once you're on the project page.
 - **Signed out**, the sheet still opens. It shows the amount presets, the minimum ($5) and the maximum ($5,300, what's left to reach the goal), and one **Sign in** card. After sign-in, the person comes straight back to the stake.
@@ -35,8 +35,8 @@ I walked the flow on the live site (then testnetv2.blkfndr.com; `blkfndr.com` si
 
 ## Before recording
 
-**Wallet (Freighter, a fresh demo account, not your main one)**
-- [ ] Freighter set to **Testnet**.
+**Wallet (Varial, a fresh demo account, not your main one)**
+- [ ] Varial set to **Testnet**.
 - [ ] Account funded with test XLM (Friendbot, or the sheet's **Activate your Stellar account** card).
 - [ ] USDC trustline added for the app's USDC (the sheet's card does it in one signature).
 - [ ] At least **30 test USDC** from [faucet.circle.com](https://faucet.circle.com/) (Stellar, Testnet).
@@ -82,8 +82,8 @@ Times are targets. The voiceover is a guide, not a script to read word for word.
 **Tap 4:** **Review and sign**. Hold on the confirm card: "Leaves your wallet $25.00 · 25 USDC", the network fee in XLM (under a cent), and "Fee to BLKFNDR $0.00".
 **Say:** "Four taps on the page. Before anything is signed, the app has already run the transaction as a test, so it shows the exact network fee and confirms it will go through."
 
-**Tap 5:** **Open Freighter**. **Tap 6:** **Confirm** in Freighter.
-**Say:** "Freighter shows the same amount. I sign in my own wallet. BLKFNDR never holds my keys."
+**Tap 5:** **Open Varial**. **Tap 6:** **Confirm** in Varial.
+**Say:** "Varial shows the same amount. I sign in my own wallet. BLKFNDR never holds my keys."
 
 *(3b, optional, +40 s: on a second, unprepared wallet, show the gate cards being cleared inside the sheet: activate the account, add the USDC trustline. Cut this if the video runs long.)*
 
@@ -117,7 +117,7 @@ Times are targets. The voiceover is a guide, not a script to read word for word.
 | What happens | What to do |
 |---|---|
 | A gate card appears in the sheet (network, trustline, funds) | Follow the card, then retake shot 3. Everything before it can stay |
-| Freighter is on the wrong network | The sheet names the network. Switch Freighter to Testnet and retake from tap 4 |
+| Varial is on the wrong network | The sheet names the network. Switch Varial to Testnet and retake from tap 4 |
 | The transaction fails | The sheet says in plain words what happened and whether money moved. Retake. Nothing is lost |
 | The total or Record line lags | Wait, or reload. The indexer runs every 60 s |
 | The replay check shows #22 as "behind" | The indexer hasn't stored the newest event yet. Rerun in a minute |

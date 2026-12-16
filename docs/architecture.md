@@ -8,7 +8,7 @@ blkfndr is a secure, non-custodial vault for real-world projects on Stellar. Eve
 graph TB
     subgraph Browser
         UI[Next.js 16 + React 19 client]
-        FW[Freighter]
+        FW[Varial]
     end
 
     subgraph "Docker Compose stack"
@@ -67,7 +67,7 @@ The launch runs in the builder's browser ([ListingForm.tsx](../src/components/cr
 4. **Uploads.** The image and the listing metadata JSON are pinned through `/api/upload-image`. The CIDs are kept, so a retry of the same draft reuses them.
 5. **Duplicate guard** ([src/lib/vault-deploy-guard.ts](../src/lib/vault-deploy-guard.ts)). The five newest factory projects are read back. If one has the same creator and metadata CID, it is shown and nothing is signed. This fails closed: if the factory cannot be read, nothing is sent.
 6. **Review.** `create_vault` is simulated and the platform fee read. `LaunchReviewDialog` shows the goal, the bond, the flat fee and the simulated network fee. Cancelling signs nothing.
-7. **Sign and send.** Freighter signs, the transaction is sent, and the builder is taken to `/projects`. The browser writes nothing to the database. The listing appears when the indexer handles `FACTORY/DEPLOY`.
+7. **Sign and send.** Varial signs, the transaction is sent, and the builder is taken to `/projects`. The browser writes nothing to the database. The listing appears when the indexer handles `FACTORY/DEPLOY`.
 8. **Sent but unconfirmed.** If the confirmation fails after the transaction reached the network, `resolveSubmittedLaunch` polls `getTransaction` until it succeeds, fails, or passes its `maxTime` plus 15 seconds. `SUCCESS` is announced as a launch. `EXPIRED` means nothing was applied and a retry is safe. `UNKNOWN` (RPC unreachable) links to the transaction; a retry is still covered by step 5.
 
 On chain, `factory.create_vault` requires the builder's signature, a positive goal, at least one milestone, a future deadline and a bond of at least the factory's minimum (5% of the goal by default). It deploys the vault from the factory's stored `VaultWasmHash`. The vault's `initialize` checks the builder's KYC, moves the bond into the vault and the flat fee to the fee wallet (the treasury), both from the builder. The factory then emits `FACTORY/DEPLOY`.
@@ -75,7 +75,7 @@ On chain, `factory.create_vault` requires the builder's signature, a positive go
 ### Staking
 
 ```
-Stakeholder connects Freighter (contributors are not identity-checked; see M-01 in progress.md)
+Stakeholder connects Varial (contributors are not identity-checked; see M-01 in progress.md)
     → the app asks checkVaultLockAction; a locked project gets no transaction built
     → vault.contribute(address, amount), amount ≥ the vault's minimum, no fee deducted
     → reaching the goal moves the vault to Funded, closes contributions and starts the 90-day stall clock
@@ -207,7 +207,7 @@ Project vaults that are still raising (status `raising`, deadline not passed) ar
 
 ### Frontend — Next.js 16 / React 19
 
-App Router, Tailwind CSS and shadcn/ui. Context providers in `src/context/` hold the session (`AuthContext`), chain data and post-transaction refresh (`BlockchainContext`), the Freighter connection (`FreighterWalletProvider`) and the open project dialog (`ProjectDetailsContext`). Contract calls go through the generated bindings in `src/packages/` and the hook in `src/hooks/use-stellar-contract.ts`, which asks the platform lock before building a stake or opening a vote. Freighter signs through `freighterSigner` ([src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts)), which turns a decline or a dropped request into a readable error and refuses a signature from the wrong account.
+App Router, Tailwind CSS and shadcn/ui. Context providers in `src/context/` hold the session (`AuthContext`), chain data and post-transaction refresh (`BlockchainContext`), the Varial connection (`FreighterWalletProvider`) and the open project dialog (`ProjectDetailsContext`). Contract calls go through the generated bindings in `src/packages/` and the hook in `src/hooks/use-stellar-contract.ts`, which asks the platform lock before building a stake or opening a vote. Varial signs through `freighterSigner` ([src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts)), which turns a decline or a dropped request into a readable error and refuses a signature from the wrong account.
 
 ### Server — actions and route handlers
 
@@ -293,7 +293,7 @@ Console roles live in the `platform_admins` table in Postgres, one row per perso
 
 | Group | Enum | Wallet | What they can do |
 |---|---|---|---|
-| **Owners** | `owner` | Own Freighter | Every console capability below. Only owners edit the roster, set platform secrets, and vote on listing consensus and the roadmap |
+| **Owners** | `owner` | Own Varial | Every console capability below. Only owners edit the roster, set platform secrets, and vote on listing consensus and the roadmap |
 | **Platform Administrators** | `platform_admin` | — | Ban and unban users, read platform health, review KYC, hide and lock projects. No stake, no vote |
 | **KYC Attestors** | `kyc_manager` | Managed, gas-only | Review KYC and attest or revoke on chain. The server signs `attest` with their managed key; they never touch a wallet |
 | **Project Administrators** | `project_approver` | — | Flag and clear listing reviews, hide and lock projects. Entirely off-chain |
@@ -352,11 +352,11 @@ Users read their own notifications through `/api/notifications`, which runs on t
 KYC attestors are hired to review documents, not to run a Stellar wallet. So each one gets a **platform-generated, gas-only key** ([src/lib/managed-wallet.ts](../src/lib/managed-wallet.ts)):
 
 - **Generated** when an owner adds someone as a KYC Attestor. The secret goes to Supabase Vault through service-role-only `set/get/delete_managed_key`; the public half is stored in `platform_admins.managed_wallet`. On testnet the new account is funded by Friendbot. On mainnet it stays empty until the Operations Vault funds it by vote.
-- **Server-signed.** Attesting a submission signs `attest` with the reviewer's managed key. The console never asks for Freighter.
+- **Server-signed.** Attesting a submission signs `attest` with the reviewer's managed key. The console never asks for Varial.
 - **Gas-only by contract.** The identity registry lets an attestor call only `attest` and `revoke`. The key never holds project funds.
 - **Swept on removal.** Removing the role transfers the key's balance above its reserve back to the Operations Vault through the native asset contract, then deletes the key. The roughly 1 XLM base reserve cannot follow: `account-merge` pays only a classic account, so that dust is left behind.
 
-Appointment on chain (`add_attestor` / `remove_attestor`) stays **owner-signed in Freighter** on purpose. Handing the server the registry-admin key would also hand it `transfer_admin`.
+Appointment on chain (`add_attestor` / `remove_attestor`) stays **owner-signed in Varial** on purpose. Handing the server the registry-admin key would also hand it `transfer_admin`.
 
 ## Governance and the gas economy
 

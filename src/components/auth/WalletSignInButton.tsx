@@ -163,12 +163,12 @@ export function WalletSignInButton() {
             <p className="text-xs text-foreground">{failure.message}</p>
             {failure.code === "wallet-missing" && (
               <a
-                href="https://www.freighter.app/"
+                href="https://varialwallet.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs underline"
               >
-                Get Freighter
+                Get Varial
               </a>
             )}
           </div>

@@ -86,7 +86,7 @@ This rule applies to vaults the factory creates after its wasm hash was switched
 | **Blockchain** | Stellar (Soroban smart contracts, Rust) |
 | **Frontend** | Next.js 16, React 19, TailwindCSS, shadcn/ui |
 | **Database** | Supabase (Postgres with Row Level Security) |
-| **Auth** | Supabase Auth — email/password and Google; Freighter for wallet linking |
+| **Auth** | Supabase Auth — email/password and Google; Varial for wallet linking |
 | **Storage** | Supabase Storage (identity documents, deleted after the decision), Pinata IPFS (listing metadata, media, milestone proof photos) |
 | **AI** | Ollama with a vision model (default `gemma4:12b`), self-hosted or Ollama Cloud |
 | **Deployment** | Docker Compose on Portainer: the app plus six cron services (indexer, ops funding, stalled-vault keeper, storage keep-alive, governance keeper, notification emails) |
@@ -163,7 +163,7 @@ blkfndr charges a **flat fee per project**, paid by the builder when the vault i
 
 - **Node.js** 22+ (`engines` in [package.json](package.json)) and **npm** 10+
 - **Rust** 1.81.0 with the `wasm32-unknown-unknown` target (see [rust-toolchain.toml](rust-toolchain.toml))
-- **Stellar Freighter** browser extension ([freighter.app](https://freighter.app))
+- **Varial** Stellar wallet browser extension, formerly Freighter ([varialwallet.com](https://varialwallet.com)). The code still uses `@stellar/freighter-api`, which Varial keeps supporting unchanged
 - A **Supabase** project
 - **Docker** for containerized deployment
 
@@ -249,7 +249,7 @@ Every exported async function in a `"use server"` file is a public HTTP endpoint
 
 Platform moderation binds the platform, not the vault. Hiding a project removes it from explore, search and the home page while its builder and stakeholders can still reach it; locking one stops this interface from building new stakes, vote openings and proof. Neither touches the contract, which stays permissionless — refunds, open votes and carried releases always go through.
 
-Transactions are signed in the user's own Freighter wallet through one shared signer ([src/lib/freighter-signer.ts](src/lib/freighter-signer.ts)) that builds every transaction from the signing account and refuses a signature from any other. The platform holds keys only for gas and for KYC attestation — never over a stake, a vote or a vault.
+Transactions are signed in the user's own Varial wallet through one shared signer ([src/lib/freighter-signer.ts](src/lib/freighter-signer.ts)) that builds every transaction from the signing account and refuses a signature from any other. The platform holds keys only for gas and for KYC attestation — never over a stake, a vote or a vault.
 
 ## Project Structure
 
@@ -277,7 +277,7 @@ blkfndrapp/
 │   │   ├── auth/               # Supabase auth actions and callbacks
 │   │   └── api/                # REST endpoints (indexer, crons, session, uploads…)
 │   ├── components/             # React components (shadcn/ui)
-│   ├── context/                # Auth, Freighter wallet, project dialog, chain state
+│   ├── context/                # Auth, Varial wallet, project dialog, chain state
 │   ├── hooks/                  # Custom hooks, incl. use-stellar-contract
 │   ├── lib/
 │   │   ├── auth/               # Authorization guards, app origin, safe redirects
@@ -285,7 +285,7 @@ blkfndrapp/
 │   │   ├── supabase/           # Client setup and generated types
 │   │   ├── event-indexer.ts    # Chain → Postgres indexer
 │   │   ├── stellar-clients.ts  # Configured contract clients
-│   │   ├── freighter-signer.ts # The one Freighter signer
+│   │   ├── freighter-signer.ts # The one Varial signer
 │   │   └── ttl-keeper.ts       # Shared-storage keep-alive
 │   ├── packages/               # Generated contract bindings (source, no package.json)
 │   └── proxy.ts                # Session refresh (not a security boundary)

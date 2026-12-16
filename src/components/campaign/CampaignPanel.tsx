@@ -165,8 +165,8 @@ export function CampaignPanel() {
           <StepRow done={linked} title="Wallet set up and linked">
             {!linked && (
               <p className="text-muted-foreground">
-                Follow the <Link href="/campaign/freighter" className="font-medium text-primary underline-offset-4 hover:underline">Freighter guide</Link>{" "}
-                to install Freighter, switch it to Testnet, fund it with Friendbot, add a USDC trustline
+                Follow the <Link href="/campaign/varial" className="font-medium text-primary underline-offset-4 hover:underline">Varial guide</Link>{" "}
+                to install Varial, switch it to Testnet, fund it with Friendbot, add a USDC trustline
                 and link it here.
               </p>
             )}
@@ -211,8 +211,8 @@ export function CampaignPanel() {
               <p className={claimMessage.code ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"} role="status">
                 {claimMessage.text}{" "}
                 {needsWalletFix && (
-                  <Link href="/campaign/freighter#fund" className="font-medium underline underline-offset-4">
-                    Open the Freighter guide
+                  <Link href="/campaign/varial#fund" className="font-medium underline underline-offset-4">
+                    Open the Varial guide
                   </Link>
                 )}
               </p>

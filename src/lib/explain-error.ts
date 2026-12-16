@@ -469,7 +469,7 @@ export function explainError(error: unknown, ctx: ExplainContext): Outcome {
     if (/timed out|didn't (confirm|sign)/i.test(text)) {
       return outcome("expired", ctx, technical, {
         title: "Request timed out",
-        body: "The signature request timed out after 5 minutes. If a Freighter window is still open, close it; signing it now does nothing.",
+        body: "The signature request timed out after 5 minutes. If a Varial window is still open, close it; signing it now does nothing.",
         tone: "neutral",
       });
     }
@@ -484,14 +484,14 @@ export function explainError(error: unknown, ctx: ExplainContext): Outcome {
   if (/different account than the one linked/i.test(text)) {
     return outcome("wrong-account", ctx, technical, {
       title: "Different account",
-      body: "Your wallet signed with a different address than the one linked here. Switch accounts in Freighter and try again.",
+      body: "Your wallet signed with a different address than the one linked here. Switch accounts in Varial and try again.",
       primary: RETRY,
       secondary: { label: "Manage wallet", intent: "fix-wallet" },
       tone: "neutral",
     });
   }
 
-  if (/Connect your (Freighter )?wallet first|No wallet connected/i.test(text)) {
+  if (/Connect your (Varial |Freighter )?wallet first|No wallet connected/i.test(text)) {
     return outcome("no-wallet", ctx, technical, {
       title: "Wallet needed",
       body: "Set up your wallet to continue.",

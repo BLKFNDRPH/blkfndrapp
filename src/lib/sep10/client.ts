@@ -1,7 +1,7 @@
 /**
  * Browser side of SEP-10 wallet sign-in, kept free of React, Next and the
  * wallet library so it can be tested under node --test. The component passes
- * in the wallet functions (Freighter today) and fetch.
+ * in the wallet functions (Varial today) and fetch.
  *
  * Flow: find the wallet -> check its network -> GET a challenge for the
  * address -> the wallet signs the challenge transaction -> POST it back. The
@@ -44,10 +44,10 @@ export interface WalletSignInDeps {
 export function walletSignInMessages(networkName: string, otherNetworkName: string): Record<WalletSignInFailure, string> {
   return {
     "wallet-missing":
-      "No Stellar wallet found. Install the Freighter browser extension (freighter.app), create or import an account, then press Sign in again.",
+      "No Stellar wallet found. Install the Varial browser extension (varialwallet.com), create or import an account, then press Sign in again.",
     rejected: "You turned down the sign-in request in your wallet. Nothing was signed or moved. Press Sign in and approve it to continue.",
-    "wrong-network": `Your wallet is set to ${otherNetworkName}. Open Freighter, switch the network to ${networkName}, then press Sign in again.`,
-    locked: "Your wallet is locked or has no account chosen. Unlock Freighter, pick an account, then press Sign in again.",
+    "wrong-network": `Your wallet is set to ${otherNetworkName}. Open Varial, switch the network to ${networkName}, then press Sign in again.`,
+    locked: "Your wallet is locked or has no account chosen. Unlock Varial, pick an account, then press Sign in again.",
     expired: "The sign-in request timed out before it was signed. Press Sign in to get a fresh one.",
     server: "We couldn't finish signing you in (our side, not yours). Nothing was moved. Try again in a moment.",
   };

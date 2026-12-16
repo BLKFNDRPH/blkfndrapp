@@ -16,8 +16,8 @@ const STEPS = [
     body: "An email address or a Google account. No wallet needed yet.",
   },
   {
-    title: "Set up Freighter on Testnet",
-    body: "Install the Freighter wallet, switch it to Testnet, fund it with free testnet XLM from Friendbot and add a USDC trustline. The guide walks you through each step.",
+    title: "Set up Varial on Testnet",
+    body: "Install the Varial wallet, switch it to Testnet, fund it with free testnet XLM from Friendbot and add a USDC trustline. The guide walks you through each step.",
   },
   {
     title: "Link your wallet and claim practice USDC",
@@ -71,8 +71,8 @@ export default function CampaignPage() {
           ))}
         </ol>
         <Button asChild variant="outline" className="mt-4">
-          <Link href="/campaign/freighter">
-            Open the Freighter guide
+          <Link href="/campaign/varial">
+            Open the Varial guide
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Button>

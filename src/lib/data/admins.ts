@@ -135,7 +135,7 @@ export async function listAdmins(): Promise<PlatformAdmin[]> {
  *
  * The wallet is optional because the two identifiers arrive at different times:
  * an invite is addressed to an email before its holder has signed in, let alone
- * connected Freighter. Requiring both here would mean nobody could be invited
+ * connected Varial. Requiring both here would mean nobody could be invited
  * until they had already done the thing the invite is for.
  */
 export async function grantAdmin(
@@ -320,7 +320,7 @@ export interface WalletRecognition {
  * The distinction that matters is `mismatch`: an admin who has a wallet on file
  * and connects a different one is in a very different position from an admin who
  * has never recorded one. The first has probably selected the wrong account in
- * Freighter — an easy thing to do, and previously indistinguishable from having
+ * Varial — an easy thing to do, and previously indistinguishable from having
  * no access at all, because the console had nothing to compare against and every
  * unfamiliar address produced the same warning.
  */

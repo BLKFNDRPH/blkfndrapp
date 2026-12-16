@@ -48,7 +48,7 @@ test("happy path: challenge, wallet signs, server verifies, address returned", a
 test("wallet missing is named, with the install fix, and nothing is fetched", async () => {
   const d = deps({ connect: async () => ({ ok: false, code: "not-detected" }) });
   await failsWith(d, "wallet-missing");
-  assert.match(walletSignInMessages("Testnet", "Mainnet")["wallet-missing"], /Install the Freighter/);
+  assert.match(walletSignInMessages("Testnet", "Mainnet")["wallet-missing"], /Install the Varial/);
   assert.equal(d.calls.length, 0);
 });
 

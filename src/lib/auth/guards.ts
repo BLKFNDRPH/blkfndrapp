@@ -34,7 +34,7 @@ import { createClient } from "@/lib/supabase/server";
  * Require that the caller has proven control of `stellarPublicKey`, or is an
  * admin.
  *
- * Ownership is established at link time by the Freighter challenge flow, which
+ * Ownership is established at link time by the Varial challenge flow, which
  * verifies a signature before writing the address to the profile.
  */
 export async function requireWalletOwnerOrAdmin(stellarPublicKey: string) {

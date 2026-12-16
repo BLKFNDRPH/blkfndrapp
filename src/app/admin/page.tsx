@@ -7,7 +7,7 @@ import { AdminSignIn } from "@/components/admin/AdminSignIn";
  *
  * Authorization is a Supabase session whose role is admin — email and password
  * or Google, the same as anywhere else in the app. It used to be "does this
- * browser have a Freighter wallet on the on-chain roster", which conflated two
+ * browser have a Varial wallet on the on-chain roster", which conflated two
  * different things: who you are, and what you can sign.
  *
  * Those are genuinely separate. Most of this dashboard reads and writes

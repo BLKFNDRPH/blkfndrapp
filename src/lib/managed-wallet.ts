@@ -27,7 +27,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * key, funds it with a little XLM for gas, and keeps the secret in Supabase
  * Vault, reachable only by this server's service-role key. The reviewer approves
  * a submission in the console and the server signs the on-chain attestation for
- * them. They never connect Freighter and never touch a private key.
+ * them. They never connect Varial and never touch a private key.
  *
  * What this key can and cannot do is the whole safety argument:
  *
@@ -35,7 +35,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *     Those write an append-only record that someone's details were verified.
  *   - It is NOT the registry admin, so it cannot appoint other attestors or hand
  *     off the registry. That power stays with an owner's own wallet, signed from
- *     Freighter — appointing someone who can write KYC is a deliberate trust
+ *     Varial — appointing someone who can write KYC is a deliberate trust
  *     grant, not something a compromised web server should be able to do alone.
  *   - It holds no project funds. Its only balance is the gas the Operations
  *     Vault released to it, and on removal that gas is swept back to the vault
@@ -91,7 +91,7 @@ async function deleteManagedSecret(keyRef: string): Promise<void> {
 
 /**
  * A server-side signer: the same shape the wallet layer supplies, but the
- * signature comes from a key this process holds rather than from Freighter.
+ * signature comes from a key this process holds rather than from Varial.
  *
  * Only signTransaction is needed. The managed account is both the transaction
  * source and the address `attest` requires auth from, so its source signature

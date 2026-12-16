@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
  * when. The server also keeps the challenge against the account that asked for
  * it (wallet_link_challenges), so only that session can redeem the signature.
  *
- * The signature is SEP-53, as Freighter's signMessage makes it: ed25519 over
+ * The signature is SEP-53, as Varial's signMessage makes it: ed25519 over
  * sha256("Stellar Signed Message:\n" + message).
  *
  * Pure, so `npm test` runs it.
