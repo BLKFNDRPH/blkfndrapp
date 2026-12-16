@@ -12,8 +12,8 @@ this page covers only what week 1 still needs on the live site._
 | First risk reports on existing listings | Yes, 28 anchored | Nothing |
 | Campaign opens | Yes. `/campaign` live, first USDC claim paid 15 Dec | Keep the distributor funded (step 4) |
 | Same wasm hashes from two machines | Yes. This PC and the CI runner match | Nothing |
-| Onboarding path with sponsored fees | **No.** Code and table are live, but sponsorship is off | D3 decided (defaults). Turn it on, record one fee-bump (step 5) |
-| Email (needed by the campaign) | **No.** Every send refused with `422 Invalid from` | Redeploy with the sender fix, fix `EMAIL_FROM` (step 3) |
+| Onboarding path with sponsored fees | Yes. First sponsored stake 16 Dec, fee-bump `b6b9ea1d…f3c7` | Nothing |
+| Email (needed by the campaign) | Yes. `EMAIL_FROM` fixed 16 Dec, emails sending | Nothing |
 
 No new database migration comes with this release. The week 1 migrations
 (`campaign_referrals`, `sponsor_usage`, `risk_reports`) were applied to
