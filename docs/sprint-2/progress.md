@@ -21,7 +21,7 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 
 **Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
 
-**Week 1 in short (re-read 16 Dec):** The report-anchor registry is live on both testnet sets and 28 risk reports are anchored. All week 1 code is merged (#234, #235). The campaign is open: `/campaign` is live and the practice-USDC claim paid its first wallet on 15 Dec. Contract hashes match between this machine and the CI runner. The one target still open is sponsored fees. The code and migration are live, but sponsorship stays off until D3 sets the caps and `SPONSOR_ENABLED=true` is set in the stack. Email was still refused (`422 Invalid from`) up to 15 Dec; the app now falls back from a malformed `EMAIL_FROM` to the default sender.
+**Week 1 in short (re-read 16 Dec):** The report-anchor registry is live on both testnet sets and 28 risk reports are anchored. All week 1 code is merged (#234, #235). The campaign is open: `/campaign` is live and the practice-USDC claim paid its first wallet on 15 Dec. Contract hashes match between this machine and the CI runner. The one target still open is sponsored fees. The code and migration are live, but sponsorship stays off until D3 sets the caps and `SPONSOR_ENABLED=true` is set in the stack. Email works again: `EMAIL_FROM` was corrected in the stack on 16 Dec, and notification emails have sent since (last refusal 15 Dec 15:56 UTC).
 
 ---
 
@@ -153,7 +153,7 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 | Local checkout 335 commits behind `origin/main` (20 Nov) | Closed 24 Nov | Day 1 | Local `main` fast-forwarded to `d54f61e`; dependencies reinstalled from the lockfile (zod 3 was installed against a zod 4 lockfile) |
 | Day 1 ran a day late | Closed 16 Dec | Week 1 | Six of seven items done; 1.6 waits on D3 |
 | Owner votes on the critical path | Open | 2.5, 3.3, 3.4 | Book dates (D4) |
-| Email still failing (Resend `422 Invalid from field`): 0 ever sent, 73 failed, latest 15 Dec | Fix shipped, not yet seen live | Campaign (1.4) | The app now strips quotes from `EMAIL_FROM` and falls back to `BLKFNDR <notifications@blkfndr.com>` when it is malformed. After the redeploy, check the app log for `[notification-emails] EMAIL_FROM is not…` and that `notifications.email_status = 'sent'` appears |
+| ~~Email failing (Resend `422 Invalid from field`): 0 ever sent, 73 failed, latest 15 Dec~~ | ✅ Resolved 16 Dec | Campaign (1.4) | `EMAIL_FROM` fixed in the stack and redeployed with the sender fallback. `notifications.email_status = 'sent'` rows from 16 Dec (first live sends); no `422` since 15 Dec 15:56 UTC |
 | Deployed wasm is not reproducible: every live contract was built on the host, whose hashes embed Windows paths and the user name | Open | 1.3, 1.7, audit readiness (4.3) | Deploy from the container build from now on; decide whether to redeploy the report-anchor registry from it before more anchors accumulate |
 | Testnet moved to protocol 30; app on JS SDK 16.3.1, contracts on `soroban-sdk` 22 | Open | 1.3 and any deploy | Test a deploy on the reference set first; decide whether to move to JS SDK 17 |
 
@@ -176,4 +176,5 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-11-25 | D1 (dedicated attestor key) and D5 (hash only) decided. Report-anchor contract written with 16 tests, added to the workspace and `build-contracts.sh`; not deployed. |
 | 2026-11-27 | Week 1 close: risk pipeline built, report-anchor registry deployed on both testnet sets, 28 reports stored and anchored. Campaign (1.4) and fee sponsorship (1.6) built and tested locally, not live. `risk_reports` migration applied to the live database through the Supabase connector, so its recorded version is the apply time, not `20261127120000`. |
 | 2026-12-16 | Week 1 re-read against live state. 1.4 ✅ (campaign open, first USDC claim paid 15 Dec). Two-machine hashes ✅. 1.6 🔶: live but off until D3. Email sender fallback added. |
+| 2026-12-16 | Email blocker resolved: `EMAIL_FROM` fixed in the stack, notification emails sending (4 sent by 02:46 UTC, no failures since 15 Dec). |
 | 2026-11-24 | Day 1 checklist run. Checkout synced, CI green. Live state re-read and campaign baseline recorded (1.5). Builder-record reader and risk report schema written with tests, and the report-anchor interface drafted, on local branch `sprint-2/day-1` (uncommitted). |
