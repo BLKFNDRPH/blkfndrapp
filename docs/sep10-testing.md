@@ -20,10 +20,10 @@ In the app the top bar has a **Wallet sign-in** button (`src/components/auth/Wal
 
 | Error | When | Fix shown |
 |---|---|---|
-| Wallet missing | No Freighter extension answers | Install Freighter (link to freighter.app), create or import an account, press Sign in again |
+| Wallet missing | No Varial extension answers | Install Varial (link to varialwallet.com), create or import an account, press Sign in again |
 | Sign-in rejected | The person declines access or declines to sign | Nothing was signed or moved; press Sign in and approve it |
-| Wrong network | Freighter is on Mainnet (checked before anything is signed; the server also rejects a challenge signed for another network) | Open Freighter, switch the network to Testnet, press Sign in again |
-| Wallet locked | Wallet gives no account | Unlock Freighter, pick an account, try again |
+| Wrong network | Varial is on Mainnet (checked before anything is signed; the server also rejects a challenge signed for another network) | Open Varial, switch the network to Testnet, press Sign in again |
+| Wallet locked | Wallet gives no account | Unlock Varial, pick an account, try again |
 | Request expired | Challenge older than 15 minutes | Press Sign in to get a fresh one |
 | Couldn't sign you in | Our side failed | Try again in a moment; nothing was moved |
 
@@ -76,11 +76,11 @@ npm run test:authz
 1. `curl -i https://blkfndr.com/.well-known/stellar.toml`: 200, `content-type: text/plain`, `access-control-allow-origin: *`, Testnet passphrase, `WEB_AUTH_ENDPOINT = "https://blkfndr.com/api/auth/sep10"`, a `SIGNING_KEY`.
 2. Validate SEP-1: paste `blkfndr.com` into the Stellar Laboratory or another SEP-1 checker (for example the Anchor Validator's TOML test) and confirm no errors.
 3. Stellar Laboratory SEP-10 tester (any wallet): Laboratory → SEP-10 / Web Authentication, home domain `blkfndr.com`, Testnet. It reads the toml, fetches a challenge, you sign with a Testnet secret of a throwaway account or with your wallet, and it should get a JWT back.
-4. In the app with Freighter on Testnet: open a project page while signed out (it reads fine), press **Wallet sign-in** → **Sign in**, approve in Freighter. The top bar shows the short address with the Testnet badge; the popover shows the full address. Reload: still signed in. **Sign out**: back to the button.
+4. In the app with Varial on Testnet: open a project page while signed out (it reads fine), press **Wallet sign-in** → **Sign in**, approve in Varial. The top bar shows the short address with the Testnet badge; the popover shows the full address. Reload: still signed in. **Sign out**: back to the button.
 5. Errors:
-   - Disable the Freighter extension and press Sign in: **Wallet missing** with the install fix.
-   - Press Sign in and reject in Freighter: **Sign-in rejected**.
-   - Switch Freighter to Mainnet and press Sign in: **Wrong network** with the switch fix, and Freighter is never asked to sign.
+   - Disable the Varial extension and press Sign in: **Wallet missing** with the install fix.
+   - Press Sign in and reject in Varial: **Sign-in rejected**.
+   - Switch Varial to Mainnet and press Sign in: **Wrong network** with the switch fix, and Varial is never asked to sign.
 6. Negative server checks with curl: POST the same signed challenge twice (second is 400 "already been used"); POST one older than 15 minutes (401, code `expired`).
 
 Nothing in the SEP-10 flow is ever submitted to the network, so no XLM is spent and nothing moves.

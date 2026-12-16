@@ -10,7 +10,7 @@ export async function POST() {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error("[Freighter] disconnect:", error);
+    console.error("[Varial] disconnect:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

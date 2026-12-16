@@ -164,7 +164,7 @@ export async function updateKycRequestStatus(
 /**
  * Approve and attest a submission with the reviewer's managed key — the
  * walletless path. The server signs the on-chain attestation; the reviewer never
- * connects Freighter. Returns the address attested so the panel can refresh, or
+ * connects Varial. Returns the address attested so the panel can refresh, or
  * null when the applicant has no wallet yet and only the documents were approved.
  */
 export async function attestKycAction(

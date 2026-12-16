@@ -606,7 +606,7 @@ export async function decideSubmission(
 
 /**
  * Approve a submission by writing its attestation on-chain, signed by the
- * reviewer's platform-managed key — no wallet, no Freighter.
+ * reviewer's platform-managed key — no wallet, no Varial.
  *
  * This is the walletless path a KYC attestor works through every day: they open
  * a case, decide, and the server signs the attestation with the key it holds for

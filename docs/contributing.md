@@ -10,7 +10,7 @@ How to set up the repo, what CI checks, and the rules a change has to follow. Re
 | Rust | 1.81.0 with the `wasm32-unknown-unknown` target, pinned in [rust-toolchain.toml](../rust-toolchain.toml). Add `clippy` to match CI | The contracts |
 | Stellar CLI (`stellar`) | — | Regenerating contract bindings, [scripts/deploy-contracts.sh](../scripts/deploy-contracts.sh) |
 | Supabase CLI | — | Applying migrations, regenerating database types |
-| Freighter | Browser extension | Any wallet flow |
+| Varial | Browser extension | Any wallet flow |
 | Docker | — | Building the deploy image only |
 
 On a Windows GNU host, [.cargo/config.toml](../.cargo/config.toml) adds a linker flag so contract tests link. It does not affect the wasm builds.
@@ -62,7 +62,7 @@ cargo test --workspace
 
 ```
 Keep the indexer moving through quiet stretches
-Refuse a Freighter signature from an account nobody asked for
+Refuse a Varial signature from an account nobody asked for
 Drop the phantom percentage fee from the stake dialog
 ```
 
@@ -74,7 +74,7 @@ The description covers:
 
 - **Why** — the problem, with evidence.
 - **What changed.**
-- **Verification** — what you ran and what you saw. A checklist works. Leave a box unchecked for anything that still needs a person, such as a Freighter signature.
+- **Verification** — what you ran and what you saw. A checklist works. Leave a box unchecked for anything that still needs a person, such as a Varial signature.
 - **Deploy notes** — anything that has to happen outside the merge. That means migrations to apply and in what order, an image rebuild, a contract redeploy, or a factory `update_wasm_hash`.
 
 `main` has no branch protection. CI runs on every pull request and every push to `main`, so check it is green before merging.

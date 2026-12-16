@@ -27,7 +27,7 @@ export const OTHER_NETWORK_NAME = IS_PRACTICE_NETWORK ? "Mainnet" : "Testnet";
 
 /**
  * The passphrase every transaction and signed message names its network by,
- * and the one Freighter reports for its own. These are the SDK's
+ * and the one Varial reports for its own. These are the SDK's
  * Networks.TESTNET and Networks.PUBLIC, written out because the SDK's browser
  * build is one bundle with nothing to tree-shake.
  */

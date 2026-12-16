@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error("[Freighter] verify:", error);
+    console.error("[Varial] verify:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

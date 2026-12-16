@@ -114,7 +114,7 @@ export function BondBlockerDialog({
                     </p>
                   ) : (
                     <p>
-                      Add a {problem.asset.code} trustline in Freighter, then come back and press Review
+                      Add a {problem.asset.code} trustline in Varial, then come back and press Review
                       again.
                     </p>
                   )}

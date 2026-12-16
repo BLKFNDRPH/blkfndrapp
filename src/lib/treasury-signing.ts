@@ -17,7 +17,7 @@ import { freighterSigner } from "@/lib/freighter-signer";
  * fails in a way that looks like a rejected signature.
  */
 // Signing goes through freighterSigner, which checks what the wallet actually
-// returned. Passing Freighter's raw result to the SDK meant a dismissed popup
+// returned. Passing Varial's raw result to the SDK meant a dismissed popup
 // surfaced as "Cannot read properties of undefined (reading 'switch')".
 export const signerFor = (publicKey: string): Signer => freighterSigner(publicKey);
 

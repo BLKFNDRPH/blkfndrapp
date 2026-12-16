@@ -94,7 +94,7 @@ export function WalletConfirm({
 
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="button" className="h-10 flex-1" onClick={onOpenWallet}>
-            Open Freighter
+            Open Varial
           </Button>
           <Button type="button" variant="outline" className="h-10 flex-1" onClick={onBack}>
             Back
@@ -171,7 +171,7 @@ function WaitingForWallet() {
           Can&apos;t see the window?
         </summary>
         <p className="mt-2 max-w-xs text-muted-foreground">
-          It may be behind this tab or under the Freighter extension icon at the top right of your browser.
+          It may be behind this tab or under the Varial extension icon at the top right of your browser.
         </p>
       </details>
     </div>

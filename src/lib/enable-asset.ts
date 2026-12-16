@@ -9,7 +9,7 @@ import { spendableXlm, type BondAsset } from "@/lib/bond-readiness";
  *
  * A wallet that has never held USDC cannot receive or send it, so a builder
  * without a trustline could not post a bond and a backer could not stake. The
- * dialog used to explain where to add it inside Freighter; this asks Freighter
+ * dialog used to explain where to add it inside Varial; this asks Varial
  * to do exactly that, for exactly the asset the vault uses -- issuer included,
  * since one wallet can hold several assets all called USDC.
  *
@@ -28,18 +28,18 @@ function describeSubmitError(error: unknown, code: string): string {
   })?.response?.data?.extras?.result_codes;
   const op = codes?.operations?.[0];
   if (op === "op_low_reserve") {
-    return `Adding ${code} sets aside ${TRUSTLINE_RESERVE_XLM} XLM on your account, and the wallet doesn't have that much free. Add XLM in Freighter, then try again.`;
+    return `Adding ${code} sets aside ${TRUSTLINE_RESERVE_XLM} XLM on your account, and the wallet doesn't have that much free. Add XLM in Varial, then try again.`;
   }
   if (codes?.transaction === "tx_bad_seq") {
     return "Your wallet sent another transaction at the same moment. Try again.";
   }
   if (codes?.transaction === "tx_insufficient_balance") {
-    return "The wallet doesn't have enough XLM for the network fee. Add XLM in Freighter, then try again.";
+    return "The wallet doesn't have enough XLM for the network fee. Add XLM in Varial, then try again.";
   }
   if (codes?.transaction === "tx_too_late") {
     return "The approval took too long and expired. Try again.";
   }
-  return `${code} couldn't be added. Nothing was changed. Try again, or add it in Freighter under Manage Assets.`;
+  return `${code} couldn't be added. Nothing was changed. Try again, or add it in Varial under Manage Assets.`;
 }
 
 /**
@@ -55,7 +55,7 @@ export async function enableAsset(publicKey: string, asset: BondAsset): Promise<
   const spendable = await spendableXlm(publicKey);
   if (spendable !== null && spendable < TRUSTLINE_RESERVE_XLM + 0.0001) {
     throw new Error(
-      `Adding ${asset.code} sets aside ${TRUSTLINE_RESERVE_XLM} XLM on your account, and you can spend ${spendable.toLocaleString(undefined, { maximumFractionDigits: 4 })} XLM. Add XLM in Freighter, then try again.`,
+      `Adding ${asset.code} sets aside ${TRUSTLINE_RESERVE_XLM} XLM on your account, and you can spend ${spendable.toLocaleString(undefined, { maximumFractionDigits: 4 })} XLM. Add XLM in Varial, then try again.`,
     );
   }
 

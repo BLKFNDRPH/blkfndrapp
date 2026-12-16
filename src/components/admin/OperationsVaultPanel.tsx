@@ -39,7 +39,7 @@ import { getAdminsAction } from "@/actions/admins";
  * one vote that funds every active custodial wallet at once (ReleaseMany).
  *
  * Reading needs no wallet; proposing and voting need an owner's, connected in
- * Freighter. Amounts are entered in XLM and converted to stroops, so nobody
+ * Varial. Amounts are entered in XLM and converted to stroops, so nobody
  * multiplies by ten million to move a lumen.
  */
 const XLM = 10_000_000;

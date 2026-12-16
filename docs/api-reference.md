@@ -4,7 +4,7 @@ blkfndr exposes four interaction surfaces. Which one you use depends on whether 
 
 | Surface | Use it for | Trust boundary |
 |---|---|---|
-| **Contract calls** (Soroban RPC) | Anything that holds or moves value: staking, voting, releases, refunds, governance | Signed by the user's own wallet (Freighter), or permissionless once a vote has carried |
+| **Contract calls** (Soroban RPC) | Anything that holds or moves value: staking, voting, releases, refunds, governance | Signed by the user's own wallet (Varial), or permissionless once a vote has carried |
 | **Server Actions** (`"use server"`) | Privileged reads and writes over Supabase: KYC, moderation, the admin roster, settings, milestone proof | Every export re-authenticates and re-authorizes; arguments are treated as hostile |
 | **REST routes** (`/api/*`, `/auth/*`) | Session and wallet linking, listing reads, uploads, notifications, and the machine jobs | Session cookie, a bearer secret for the machine jobs, or public |
 | **Horizon** | Account balances, trustlines, account history | Read-only and public |
@@ -42,16 +42,16 @@ const state = await simulate(() => vaultClient(vaultAddress).get_state(), "get_s
 **Writes** are built, simulated, signed by the user's wallet, then submitted:
 
 ```
-build + simulate (the binding) → Freighter signs → sendTransaction → poll getTransaction
+build + simulate (the binding) → Varial signs → sendTransaction → poll getTransaction
 ```
 
-Browser signing goes through `freighterSigner(publicKey)` in [src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts). It checks Freighter's reply before the SDK reads it:
+Browser signing goes through `freighterSigner(publicKey)` in [src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts). It checks Varial's reply before the SDK reads it:
 
-- A decline, or a request Freighter dropped without a signature, throws `FreighterDeclined` with a readable message.
+- A decline, or a request Varial dropped without a signature, throws `FreighterDeclined` with a readable message.
 - A signature from a different account than the one requested is refused before anything is sent.
 - It carries `publicKey`, which the bindings use as the transaction's source account.
 
-The wallet used for these calls is the one linked to the account (`stellarPublicKey` from `/api/auth/session`), or Freighter's active account when none is linked.
+The wallet used for these calls is the one linked to the account (`stellarPublicKey` from `/api/auth/session`), or Varial's active account when none is linked.
 
 Governance proposals take an action encoded as the binding's discriminated union, `{ tag: "SetOpsFunding", values: [...] }`. The `{ SetOpsFunding: ... }` shorthand is rejected by the contract spec. The treasury's proposal entrypoints are `propose` / `approve_proposal` / `execute_proposal`; the Operations Vault's are `propose` / `approve` / `execute`.
 
@@ -332,7 +332,7 @@ The dedicated gateway gets `PINATA_GATEWAY_KEY` as an `x-pinata-gateway-token` h
 ## Authentication model
 
 - **Supabase Auth** issues the session: email and password, or Google OAuth with PKCE. The cookie gates every signed-in route and server action. [src/proxy.ts](../src/proxy.ts) only refreshes the session; it is not a security boundary.
-- **Wallet linking** is a challenge-response on top of that session: `/api/auth/freighter/nonce`, a Freighter signature, then `/api/auth/freighter/verify`. Linking proves control of a key. It grants no role.
+- **Wallet linking** is a challenge-response on top of that session: `/api/auth/freighter/nonce`, a Varial signature, then `/api/auth/freighter/verify`. Linking proves control of a key. It grants no role.
 - **Roles** come from the `platform_admins` table, asked fresh on every request (`my_role()`, `is_admin()`, `is_owner()`, `has_admin_role()`). They are not read from a token claim. See [Architecture → Roles](architecture.md#roles).
 
 ## External services

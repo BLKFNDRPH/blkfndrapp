@@ -38,8 +38,8 @@ import { remindMeToSetUpWallet } from "@/app/actions";
  * Five short steps instead of one button and a checklist that only appeared
  * after something failed: why a wallet, which wallet, installing it, the two
  * approvals connecting asks for (each explained before its window opens), and
- * done. Phase 1 wraps today's Freighter connect, so the one wallet offered is
- * Freighter, named wherever the person acts in it.
+ * done. Phase 1 wraps today's Varial connect, so the one wallet offered is
+ * Varial, named wherever the person acts in it.
  *
  * Phones have no browser extensions, so a phone gets step 1 and then a plain
  * card saying wallets on phones aren't supported yet, with a reminder it can
@@ -50,7 +50,7 @@ import { remindMeToSetUpWallet } from "@/app/actions";
  * links the wallet to the account with a one-time code the wallet signs.
  */
 
-const FREIGHTER_SITE = "https://freighter.app";
+const VARIAL_SITE = "https://varialwallet.com";
 const STEPS = 5;
 
 type Failure = { message: string; fix: "check" | "install" | "network" | "sign-in" | "retry" };
@@ -61,28 +61,28 @@ function failureOf(error: unknown): Failure {
     switch (error.code) {
       case "not-detected":
         return {
-          message: "We can't see Freighter yet. Make sure it's installed and unlocked, then press Check again.",
+          message: "We can't see Varial yet. Make sure it's installed and unlocked, then press Check again.",
           fix: "install",
         };
       case "locked":
-        return { message: "Freighter is locked. Unlock it, then press Check again.", fix: "check" };
+        return { message: "Varial is locked. Unlock it, then press Check again.", fix: "check" };
       case "declined":
         return {
-          message: "You didn't allow this site in Freighter. Nothing happened. Allow it to continue.",
+          message: "You didn't allow this site in Varial. Nothing happened. Allow it to continue.",
           fix: "retry",
         };
       case "wrong-network":
-        // Step 3 only covers switching networks on Testnet; Freighter starts on
+        // Step 3 only covers switching networks on Testnet; Varial starts on
         // Mainnet, so a Mainnet build has no step to send anyone back to.
         return IS_PRACTICE_NETWORK
           ? {
               message:
-                "Freighter is on Mainnet. Switch it to Testnet (step 3 shows how), then press Check again.",
+                "Varial is on Mainnet. Switch it to Testnet (step 3 shows how), then press Check again.",
               fix: "network",
             }
           : {
               message:
-                "Freighter is on Testnet. Choose Main Net at the top of its window, then press Check again.",
+                "Varial is on Testnet. Choose Main Net at the top of its window, then press Check again.",
               fix: "check",
             };
       default:
@@ -325,11 +325,11 @@ export function WalletSetupFlow({
           <p className="font-semibold">Choose a wallet</p>
           <div className="space-y-3 rounded-xl border border-border p-4">
             <div>
-              <p className="font-medium">Freighter · Browser extension</p>
+              <p className="font-medium">Varial (formerly Freighter) · Browser extension</p>
               <p className="text-sm text-muted-foreground">Free. Installs in Chrome, Firefox, Brave or Edge.</p>
             </div>
             <Button type="button" className="h-10 w-full" onClick={() => setStep(3)}>
-              Install Freighter
+              Install Varial
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               Have it already?{" "}
@@ -351,11 +351,11 @@ export function WalletSetupFlow({
             <li className="flex gap-3">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">1</span>
               <div className="space-y-1.5">
-                <p>Install Freighter from its official page.</p>
+                <p>Install Varial from its official page.</p>
                 <Button asChild variant="outline" size="sm" className="h-8 gap-1.5">
-                  <a href={FREIGHTER_SITE} target="_blank" rel="noopener noreferrer">
+                  <a href={VARIAL_SITE} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    Open freighter.app
+                    Open varialwallet.com
                   </a>
                 </Button>
               </div>
@@ -394,7 +394,7 @@ export function WalletSetupFlow({
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">4</span>
                 <div className="space-y-1">
                   <p>
-                    Switch Freighter to Testnet. It shows its network at the top of its window; choose Test Net
+                    Switch Varial to Testnet. It shows its network at the top of its window; choose Test Net
                     there.
                   </p>
                   <p
@@ -455,7 +455,7 @@ export function WalletSetupFlow({
       {step === 4 && (
         <div className="space-y-3">
           <p className="font-semibold">Connect it</p>
-          <p className="text-sm text-muted-foreground">Freighter will ask you two things, one after the other:</p>
+          <p className="text-sm text-muted-foreground">Varial will ask you two things, one after the other:</p>
           <div className="space-y-2">
             <div className="rounded-lg border border-border p-3 text-sm">
               <p className="font-medium">1 · Allow this site</p>
@@ -467,20 +467,20 @@ export function WalletSetupFlow({
             <div className="rounded-lg border border-border p-3 text-sm">
               <p className="font-medium">2 · Prove it&apos;s yours</p>
               <p className="text-muted-foreground">
-                Freighter signs a one-time code. It isn&apos;t a transaction: it&apos;s free, moves nothing, and
+                Varial signs a one-time code. It isn&apos;t a transaction: it&apos;s free, moves nothing, and
                 attaches this wallet to your BLKFNDR account.
               </p>
             </div>
           </div>
           <Button type="button" className="h-10 w-full" onClick={connect} disabled={connecting} aria-busy={connecting}>
             {connecting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
-            {connecting ? "Waiting for you in Freighter…" : "Open Freighter"}
+            {connecting ? "Waiting for you in Varial…" : "Open Varial"}
           </Button>
           {connecting && (
             <details className="text-xs text-muted-foreground">
               <summary className="cursor-pointer">Can&apos;t see the window?</summary>
               <p className="mt-1">
-                Click the Freighter icon in your browser&apos;s toolbar; it may be inside the puzzle-piece menu. A
+                Click the Varial icon in your browser&apos;s toolbar; it may be inside the puzzle-piece menu. A
                 request left open closes after about five minutes.
               </p>
             </details>

@@ -26,7 +26,7 @@
  * Connections: this origin, Supabase, the Stellar network's Soroban RPC and
  * Horizon (and Friendbot on Testnet), CoinGecko for the XLM price, and data:
  * for the saved listing draft's picture.
- * Freighter talks to the page through window.postMessage, which a CSP does not
+ * Varial talks to the page through window.postMessage, which a CSP does not
  * govern.
  *
  * Self-contained (no imports) so `npm test` can load it directly.

@@ -103,7 +103,7 @@ export async function activatePractice(address: string): Promise<void> {
 export async function enableAsset(
   address: string,
   asset: BondAsset,
-  /** The wallet's signer. Defaults to the person's own Freighter. */
+  /** The wallet's signer. Defaults to the person's own Varial. */
   signTransaction: (xdr: string) => Promise<{ signedTxXdr: string }> = (xdr) =>
     freighterSigner(address).signTransaction(xdr),
 ): Promise<string> {

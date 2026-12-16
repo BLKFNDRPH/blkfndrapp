@@ -110,7 +110,7 @@ const FACTORY_ID = process.env.NEXT_PUBLIC_BLKFNDR_FACTORY_CONTRACT_ID || "";
 const IDENTITY_ID = process.env.NEXT_PUBLIC_BLKFNDR_IDENTITY_CONTRACT_ID || "";
 
 // Signing goes through freighterSigner, which checks what the wallet actually
-// returned. Passing Freighter's raw result to the SDK meant a dismissed popup
+// returned. Passing Varial's raw result to the SDK meant a dismissed popup
 // surfaced as "Cannot read properties of undefined (reading 'switch')".
 const getSignerOptions = (publicKey: string) => freighterSigner(publicKey);
 
@@ -298,7 +298,7 @@ const LAUNCH_STATUS: Record<LaunchStage, string> = {
   deduping: "Making sure this vault wasn't already opened…",
   preparing: "Preparing your transaction…",
   review: "Review the details, then sign the transaction in your wallet.",
-  signing: "Waiting for you to sign the transaction in Freighter (the request expires in about 5 minutes)…",
+  signing: "Waiting for you to sign the transaction in Varial (the request expires in about 5 minutes)…",
   submitting: "Signed. Submitting transaction…",
   confirming: "Submitted. Waiting for the ledger to confirm, about 10 seconds. Keep this page open.",
 };
@@ -938,7 +938,7 @@ export function ListingForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // While a launch is in Freighter's hands or the network's, leaving would
+  // While a launch is in Varial's hands or the network's, leaving would
   // drop the page's only record of it. The browser asks first.
   useEffect(() => {
     if (launchStage !== "signing" && launchStage !== "submitting" && launchStage !== "confirming") {
@@ -953,7 +953,7 @@ export function ListingForm() {
   }, [launchStage]);
 
   /**
-   * Ask Freighter to add the vault's asset, from the bond dialog. Throws the
+   * Ask Varial to add the vault's asset, from the bond dialog. Throws the
    * message to show in the dialog if it doesn't happen.
    */
   const handleEnableAsset = async (asset: BondAsset) => {
@@ -1013,7 +1013,7 @@ export function ListingForm() {
         await launch(values, activeAddress);
       } finally {
         // Every way out -- launched, refused, cancelled, failed -- ends here,
-        // so the page can never be left saying it is waiting on Freighter.
+        // so the page can never be left saying it is waiting on Varial.
         isSubmittingRef.current = false;
         setLaunchStage("idle");
       }
@@ -1022,7 +1022,7 @@ export function ListingForm() {
 
   /**
    * One launch, in order: identity, bond, uploads, the duplicate check,
-   * simulation, the builder's review, Freighter, the network.
+   * simulation, the builder's review, Varial, the network.
    */
   const launch = async (values: FormSchema, activeAddress: string) => {
     // 0. A launch this wallet sent before a reload, still unaccounted for.
@@ -1057,7 +1057,7 @@ export function ListingForm() {
         // Passing the connected wallet instead would fix that case and break
         // another: getAccount throws "Account not found" for a wallet that
         // has never been created on the ledger, which is exactly the person
-        // about to start verification with a fresh Freighter account.
+        // about to start verification with a fresh Varial account.
       });
       const result = await identityClient.is_kyc_approved({ address: activeAddress });
       if (!result.result) {
@@ -1364,7 +1364,7 @@ export function ListingForm() {
         rpcUrl: SOROBAN_RPC_URL,
         networkPassphrase: NETWORK_PASSPHRASE,
         ...freighter,
-        // The stage follows the signature: until Freighter answers, the wait
+        // The stage follows the signature: until Varial answers, the wait
         // is the builder's; after it, the network's.
         signTransaction: async (xdr: string) => {
           setLaunchStage("signing");
@@ -1393,14 +1393,14 @@ export function ListingForm() {
       // signing is asked for. Left alone, the review opened on a launch the
       // network had already refused, quoting 0.00001 XLM -- the base fee of a
       // transaction that was never going to run -- and the refusal arrived
-      // after "Sign in Freighter", as raw host text.
+      // after "Sign in Varial", as raw host text.
       if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) {
         await reportRefusal(tx.simulation.error);
         return;
       }
 
-      // The network fee is the simulated one -- the same figure Freighter is
-      // about to show. QA Trial #3 met it for the first time inside Freighter.
+      // The network fee is the simulated one -- the same figure Varial is
+      // about to show. QA Trial #3 met it for the first time inside Varial.
       // It is paid in XLM whatever the vault's asset, and never from the
       // reserve, so a wallet holding the bond can still be unable to send.
       const networkFeeXlm = Number(tx.built?.fee ?? 0) / 10_000_000;
@@ -1726,7 +1726,7 @@ export function ListingForm() {
     if (!activeAddress) {
       toast({
         title: "Connecting your wallet…",
-        description: "Approve the connection in Freighter to continue.",
+        description: "Approve the connection in Varial to continue.",
       });
       const connectedAddress = await handleConnectFreighter();
       if (!connectedAddress) return;

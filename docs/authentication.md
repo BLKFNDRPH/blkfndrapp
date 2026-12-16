@@ -6,10 +6,10 @@ blkfndr keeps three questions apart, and answers each from a different place:
 |---|---|---|
 | Who are you? | Supabase Auth (email and password, or Google) | The Supabase session cookie, verified on the server |
 | May you use the admin console, and for what? | The `platform_admins` roster | Postgres, read fresh on every request through `my_role()` |
-| Which Stellar account is yours? | A Freighter signature challenge | `profiles.stellar_public_key`, written only after the signature checks out |
-| Which wallet is this browser signed in with? | SEP-10 Web Authentication (any SEP-10 wallet; Freighter in the app) | The httpOnly `blkfndr-wallet-session` cookie, an HS256 token whose `sub` is the G-address. No account or password. See [sep10-testing.md](sep10-testing.md) |
+| Which Stellar account is yours? | A Varial signature challenge | `profiles.stellar_public_key`, written only after the signature checks out |
+| Which wallet is this browser signed in with? | SEP-10 Web Authentication (any SEP-10 wallet; Varial in the app) | The httpOnly `blkfndr-wallet-session` cookie, an HS256 token whose `sub` is the G-address. No account or password. See [sep10-testing.md](sep10-testing.md) |
 
-Email or Google sign-in never touches a wallet, and linking a wallet never signs anyone in to an email account. SEP-10 wallet sign-in is separate: the wallet address is the identity, it has its own session cookie, and server code reads it with `getWalletSession()` / `requireWalletSession()` from `src/lib/sep10/server.ts`. `/api/auth/logout` clears both sessions. Stakeholders, builders and owners sign every on-chain action in their own Freighter wallet. The platform holds no key over stakeholder funds or votes. The only keys it holds are the KYC attestors' signing keys, which can write identity attestations and nothing else (see [Managed attestor keys](#managed-attestor-keys)).
+Email or Google sign-in never touches a wallet, and linking a wallet never signs anyone in to an email account. SEP-10 wallet sign-in is separate: the wallet address is the identity, it has its own session cookie, and server code reads it with `getWalletSession()` / `requireWalletSession()` from `src/lib/sep10/server.ts`. `/api/auth/logout` clears both sessions. Stakeholders, builders and owners sign every on-chain action in their own Varial wallet. The platform holds no key over stakeholder funds or votes. The only keys it holds are the KYC attestors' signing keys, which can write identity attestations and nothing else (see [Managed attestor keys](#managed-attestor-keys)).
 
 ---
 
@@ -141,7 +141,7 @@ The context sets `role` to `"admin"` only when the session says exactly that. Th
 Two addresses exist on the client, and they can differ:
 
 - **`user.stellarPublicKey`** is the account's linked wallet, which it proved by signing a challenge. Server checks use this one.
-- **`freighterWalletAddress`** (from [FreighterWalletProvider](../src/context/FreighterWalletProvider.tsx)) is the address transactions are built for and signed as. On load it is the linked wallet, or Freighter's active account when none is linked and the person has not disconnected. After that it changes only when the person connects, links or disconnects.
+- **`freighterWalletAddress`** (from [FreighterWalletProvider](../src/context/FreighterWalletProvider.tsx)) is the address transactions are built for and signed as. On load it is the linked wallet, or Varial's active account when none is linked and the person has not disconnected. After that it changes only when the person connects, links or disconnects.
 
 Nothing pushes the linked key back into `freighterWalletAddress`. An earlier effect did, and it reverted every wallet the person had just connected (#89).
 
@@ -199,10 +199,10 @@ Each row has one `admin_role`. The console offers four groups ([src/lib/admin-ro
 
 | `admin_role` | Shown as | What it gates | Signing key |
 |---|---|---|---|
-| `owner` | Owner | Holds a share and votes. The only role that may edit the roster (`is_owner()`), vote on project approvals and decide feature requests. `has_admin_role(x)` is true for an owner for every `x`. | Their own wallet, in Freighter |
-| `platform_admin` | Platform Administrator | Bans and platform health (`platform_bans` RLS), hiding and locking projects, KYC review (in code) | Their own wallet, in Freighter |
+| `owner` | Owner | Holds a share and votes. The only role that may edit the roster (`is_owner()`), vote on project approvals and decide feature requests. `has_admin_role(x)` is true for an owner for every `x`. | Their own wallet, in Varial |
+| `platform_admin` | Platform Administrator | Bans and platform health (`platform_bans` RLS), hiding and locking projects, KYC review (in code) | Their own wallet, in Varial |
 | `kyc_manager` | KYC Attestor | KYC review and on-chain attestation (in code, `requireKycReviewer`) | Platform-managed attestor key. They never connect a wallet. |
-| `project_approver` | Project Administrator | Project moderation (`project_moderation` RLS), hiding and locking projects | Their own wallet, in Freighter |
+| `project_approver` | Project Administrator | Project moderation (`project_moderation` RLS), hiding and locking projects | Their own wallet, in Varial |
 | `accountant` | Accountant | Read-only. No write policy names it. Not offered when adding someone. | — |
 
 The database functions are all `SECURITY DEFINER`, take no caller-supplied identity, and answer only about `auth.uid()` (or the token's email, for an unclaimed invite):
@@ -248,14 +248,14 @@ The cron routes take no session. `/api/indexer` (GET and POST), and `POST` on `/
 
 ---
 
-## Linking a wallet (Freighter)
+## Linking a wallet (Varial)
 
 Linking proves that the signed-in account controls a Stellar address. The flow is `login()` in [FreighterWalletProvider](../src/context/FreighterWalletProvider.tsx), behind the header's Connect button, wallet settings and the KYC page:
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
-    participant F as Freighter
+    participant F as Varial
     participant A as App server
     participant D as Postgres
 
@@ -276,7 +276,7 @@ sequenceDiagram
 
 Details that matter:
 
-- **The signature** is checked against SHA-256 of `"Stellar Signed Message:\n" + nonce`, the message format Freighter's `signMessage` signs.
+- **The signature** is checked against SHA-256 of `"Stellar Signed Message:\n" + nonce`, the message format Varial's `signMessage` signs.
 - **Both routes call `requireCaller()`.** A wallet is attached to an account, so there must be one. ([nonce](../src/app/api/auth/freighter/nonce/route.ts), [verify](../src/app/api/auth/freighter/verify/route.ts))
 - **Challenges** live in `auth_challenges`, one per public key, written and read only with the service-role client. Browser roles have no grant on the table. Expiry is enforced in the query, and expired rows are purged opportunistically ([src/lib/data/platform.ts](../src/lib/data/platform.ts)).
 - **The challenge is burned before the signature is checked**, so a failed verification cannot be retried against the same nonce.
@@ -295,28 +295,28 @@ After a link or unlink, the UI calls `refreshUser()` so `AuthContext` picks up t
 
 ## Signing transactions
 
-Every Freighter-signed contract call goes through one signer, `freighterSigner(publicKey)` in [src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts). It is used by the listing form (vault launch), the project dialog, [use-stellar-contract.ts](../src/hooks/use-stellar-contract.ts) (contributions, votes, releases, refunds, attestor and fee-wallet changes) and [treasury-signing.ts](../src/lib/treasury-signing.ts) (treasury, platform vault and Operations Vault panels).
+Every Varial-signed contract call goes through one signer, `freighterSigner(publicKey)` in [src/lib/freighter-signer.ts](../src/lib/freighter-signer.ts). It is used by the listing form (vault launch), the project dialog, [use-stellar-contract.ts](../src/hooks/use-stellar-contract.ts) (contributions, votes, releases, refunds, attestor and fee-wallet changes) and [treasury-signing.ts](../src/lib/treasury-signing.ts) (treasury, platform vault and Operations Vault panels).
 
 What it guarantees:
 
-- **It carries `publicKey`.** The contract clients take their source account from the signer, so the transaction is built from the account that will sign it. Without it they simulated from the SDK's placeholder account and failed before Freighter was asked (#93).
+- **It carries `publicKey`.** The contract clients take their source account from the signer, so the transaction is built from the account that will sign it. Without it they simulated from the SDK's placeholder account and failed before Varial was asked (#93).
 - **Each request names its account.** `signTransaction` and `signAuthEntry` pass `address: publicKey` and the app's network passphrase (testnet).
-- **Freighter's reply is checked before the SDK sees it** (#84). The SDK only throws for error codes −1 to −4 and crashes on a missing signature (`reading 'switch'`). The signer turns every case into a readable error.
-- **The signer must be the requested account** (#89). When Freighter does not hold the requested account, it signs with whichever account is selected and reports that as `signerAddress`. The SDK ignores that field, so the transaction used to fail on the network after the person had approved it. Now a mismatch is refused before anything is sent.
+- **Varial's reply is checked before the SDK sees it** (#84). The SDK only throws for error codes −1 to −4 and crashes on a missing signature (`reading 'switch'`). The signer turns every case into a readable error.
+- **The signer must be the requested account** (#89). When Varial does not hold the requested account, it signs with whichever account is selected and reports that as `signerAddress`. The SDK ignores that field, so the transaction used to fail on the network after the person had approved it. Now a mismatch is refused before anything is sent.
 
-| Freighter's reply | Message the person sees |
+| Varial's reply | Message the person sees |
 |---|---|
-| Code −4 | You declined the request in Freighter. Nothing has been sent to the network. |
-| Code −3 | Freighter rejected the request as malformed: … |
-| Code −2 | Freighter could not reach a service it needs: … |
-| Code −1 | Freighter hit an internal error: … |
-| Any other code | Freighter's own message |
-| No signature at all | Freighter didn't return a signature — the request was cancelled or expired… If a Freighter window is still open, close it… Nothing has been sent to the network. |
-| Signed by another account | Freighter signed with G…, but this transaction is for G…. If that account is in Freighter, select it there and try again… Nothing has been sent to the network. |
+| Code −4 | You declined the request in Varial. Nothing has been sent to the network. |
+| Code −3 | Varial rejected the request as malformed: … |
+| Code −2 | Varial could not reach a service it needs: … |
+| Code −1 | Varial hit an internal error: … |
+| Any other code | Varial's own message |
+| No signature at all | Varial didn't return a signature — the request was cancelled or expired… If a Varial window is still open, close it… Nothing has been sent to the network. |
+| Signed by another account | Varial signed with G…, but this transaction is for G…. If that account is in Varial, select it there and try again… Nothing has been sent to the network. |
 
 A decline (−4) and a missing signature throw `FreighterDeclined`, so callers can show "Signing cancelled" rather than a failure.
 
-The server-side signers in [src/lib/managed-wallet.ts](../src/lib/managed-wallet.ts) do not use Freighter. They sign only KYC attestations and revocations, and moving gas to and from the attestor wallets.
+The server-side signers in [src/lib/managed-wallet.ts](../src/lib/managed-wallet.ts) do not use Varial. They sign only KYC attestations and revocations, and moving gas to and from the attestor wallets.
 
 ---
 
