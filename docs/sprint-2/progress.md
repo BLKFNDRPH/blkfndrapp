@@ -1,6 +1,6 @@
 # BLKFNDR — Sprint 2 progress (Instawards SOW)
 
-_Last updated: 2026-12-16 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
+_Last updated: 2026-12-21 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
 
 Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The platform-wide status stays in the root [progress.md](../../progress.md).
 
@@ -83,8 +83,8 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 |---|---|---|---|---|
 | 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 built, not merged or deployed | — | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
 | 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 built, not merged or deployed; migration `20261221120000_kyc_precheck` not applied | — | `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block); not yet run against a real model or on a test submission |
-| 2.3 | SEP-1 `stellar.toml` | 🟡 built, not merged or deployed | — | `scripts/header-delivery.test.mjs`; live check pending, see [sep10-testing.md](../sep10-testing.md) |
-| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 built, not merged or deployed | — | `src/lib/sep10/*.test.ts`; Testnet sign-in pending |
+| 2.3 | SEP-1 `stellar.toml` | ✅ | #255, #257 | Live 2026-12-21: `https://blkfndr.com/.well-known/stellar.toml` answers 200, `text/plain`, `access-control-allow-origin: *`, Testnet passphrase, `WEB_AUTH_ENDPOINT`, `SIGNING_KEY` `GBZLEU…TIUG`; parsed by the Stellar SDK's `StellarToml.Resolver`; signing key unfunded on Testnet (Horizon 404). `scripts/header-delivery.test.mjs` |
+| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 deployed; challenge verified, wallet sign-in pending | #255, #257 | Live 2026-12-21: `GET /api/auth/sep10?account=G…` returns a challenge that the SDK's `WebAuth.readChallengeTx` accepts against the toml's `SIGNING_KEY`, Testnet passphrase and home domain `blkfndr.com`. `src/lib/sep10/*.test.ts`. Still to do: sign in with a real wallet (manual steps 3–5 in [sep10-testing.md](../sep10-testing.md)) |
 | 2.5 | Governance handover rehearsed on the reference deployment | ⬜ | — | — |
 | 2.6 | Funnel view | ⬜ | — | — |
 | 2.7 | First live onboarding session | ⬜ | — | — |
@@ -93,7 +93,7 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 |---|---|---|
 | Risk Analysis visible to backers, hashes verifiable on Stellar Expert | ⬜ | — |
 | KYC pre-check running on test submissions | ⬜ | — |
-| `stellar.toml` online; SEP-10 working | ⬜ | — |
+| `stellar.toml` online; SEP-10 working | 🟡 toml online; SEP-10 challenge verified, wallet sign-in not yet | See 2.3 and 2.4 |
 | First campaign users staking | ⬜ | stake tx: — |
 
 ## Week 3 — 7–11 Dec
