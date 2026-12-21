@@ -7,7 +7,8 @@ Last reviewed 2026-10-07, after the deletion audit described [below](#audit-2026
 ## In short
 
 - **Only builders verify their identity.** Stakeholders stake from a wallet and never hand over an ID.
-- **An ID document is deleted once a reviewer decides.** The ID number, date of birth, home address and email typed with it are deleted at the same time. The one exception is an approval given before the builder has a wallet: those details stay until a wallet is attached, then go.
+- **An ID document and the selfie filed with it are deleted once a reviewer decides.** The ID number, date of birth, home address and email typed with it are deleted at the same time. The one exception is an approval given before the builder has a wallet: those details stay until a wallet is attached, then go.
+- **An AI pre-check reads the ID and selfie on Testnet** and gives the reviewer advice. It runs on the platform's own model server, keeps only pass/attention codes, and never decides a check.
 - **What stays is a fingerprint.** The public record holds a SHA-256 hash of the verified details and the wallet. It proves a check happened and can't be turned back into the details.
 - **Only KYC reviewers see a document**, one case at a time, through a link that expires in five minutes, viewed so that their browser keeps no copy.
 - **No outside verification company and no IPFS.** Identity documents stay in a private storage bucket until they are deleted.
@@ -19,7 +20,9 @@ Last reviewed 2026-10-07, after the deletion audit described [below](#audit-2026
 |---|---|---|---|
 | Sign-in account: email, and a password hash or the Google identity | Supabase Auth | The person, and the server | While the account exists |
 | Profile: display name, avatar, linked wallet address | `profiles` | Any signed-in user, through address lookups (`PUBLIC_COLUMNS` in [src/lib/data/profiles.ts](../src/lib/data/profiles.ts)) | While the account exists |
-| Identity check under review: name, email, ID number, date of birth, address, document type and expiry, and the document file | `kyc_requests` and the private `kyc-documents` bucket | KYC reviewers, through the server. The applicant sees only the status, document type, dates, wallet and any rejection reason | Until a reviewer decides |
+| Identity check under review: name, email, ID number, date of birth, address, document type and expiry, the document file and the selfie | `kyc_requests` and the private `kyc-documents` bucket | KYC reviewers, through the server. The applicant sees only the status, document type, dates, wallet and any rejection reason | Until a reviewer decides |
+| AI pre-check result: a status and reason codes per check (document, details match, selfie, duplicate), the model's name, and the time. No names, numbers, dates or pictures | `kyc_prechecks` | KYC reviewers, through the server | While the account exists |
+| ID fingerprint for the duplicate check: an HMAC of the document type and ID number under a server secret (`KYC_FINGERPRINT_SECRET`) | `kyc_prechecks.id_fingerprint` | The server only | While the account exists. Without the secret it can't be turned back into the number |
 | Identity check once decided: name, document type and expiry, fingerprint (`details_hash`), wallet, status, `verified_until` | `kyc_requests` | KYC reviewers. The applicant sees the status and dates | As the record of the check |
 | Identity attestation: wallet and fingerprint | Identity registry, on the public Stellar ledger | Everyone | Until revoked. Ledger history keeps the attestation event permanently |
 | Stakes, votes, payouts and refunds | Vault contracts, on the public ledger | Everyone | Permanently |
@@ -35,6 +38,12 @@ Last reviewed 2026-10-07, after the deletion audit described [below](#audit-2026
 
 The document goes to `POST /api/kyc-document` ([route](../src/app/api/kyc-document/route.ts)). The file is identified by its bytes (PNG, JPEG, WebP or PDF, up to 10 MB), held in memory, and stored in the private `kyc-documents` bucket under the applicant's own account id, which comes from the session. It is never written to the server's disk and never sent to IPFS. The submission must name a file under the caller's own prefix ([src/lib/data/kyc.ts](../src/lib/data/kyc.ts)).
 
+The selfie goes the same way, with `kind=selfie`: photos only, stored as `<account id>/selfie-<time>` and named in the check's `selfie_path`, an identity column no browser role can read.
+
+### AI pre-check
+
+On Testnet, filing a check starts a pre-check after the applicant's answer ([src/lib/data/kyc-precheck.ts](../src/lib/data/kyc-precheck.ts)). It reads the document and selfie with the service role and sends them, as pictures, to the Unsloth model server set in `UNSLOTH_BASE_URL`. That server must be one the platform runs: pointing it at an outside service would break "no outside verification company". The model reads the details printed on the ID and compares the faces; the app compares those details with what was typed. Values stay in memory. The stored result ([20261221120000](../supabase/migrations/20261221120000_kyc_precheck.sql)) holds statuses and reason codes only, plus the ID fingerprint the duplicate check compares across accounts. The applicant never sees it, and it changes nothing about the check: the reviewer decides. Mainnet runs it only with `KYC_PRECHECK_MAINNET=1`.
+
 ### Review
 
 - Identity columns on `kyc_requests` are granted to no browser role. Reviewers read them through the service-role client, one case at a time, after `requireKycReviewer()`.
@@ -46,7 +55,7 @@ The document goes to `POST /api/kyc-document` ([route](../src/app/api/kyc-docume
 
 When a reviewer approves, the server writes the attestation on chain first, then records the decision. The `kyc_requests_drop_identity_after_decision` trigger ([20261007134943](../supabase/migrations/20261007134943_kyc_identity_deleted_after_decision.sql)) then clears:
 
-- **`document_path`, on any decision.** The fingerprint never covered the image.
+- **`document_path` and `selfie_path`, on any decision.** The fingerprint never covered either picture. The selfie is also kept out of `kyc_documents_to_delete` while a check points at it, and listed for deletion once none does ([20261221120000](../supabase/migrations/20261221120000_kyc_precheck.sql)).
 - **`email`, `id_number`, `date_of_birth`, `residential_address`, once the fingerprint is final.** That is on a rejection, or on an approval with a wallet. An approval given before the applicant has a wallet keeps them until one is attached, because the fingerprint is recomputed with the wallet. The update that attaches it then clears them.
 
 SQL can't delete Storage objects (`storage.objects` has `protect_objects_delete`), so `deleteUnusedKycDocuments` deletes the file through the Storage API. It runs after every decision and every submission. `kyc_documents_to_delete(for_user)` lists every file no check points at: the applicant's at once, and anyone else's an hour after upload. The second half catches replaced uploads, abandoned ones, failed deletes and the files of deleted accounts.

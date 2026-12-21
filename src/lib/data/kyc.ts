@@ -19,6 +19,7 @@ import { WALLETLESS_APPROVAL_DAYS, WALLETLESS_EXPIRED_REASON } from "@/lib/kyc/w
 import { SELF_REVIEW_AUDIT_ACTION, SELF_REVIEW_MESSAGE, isSelfReview } from "@/lib/kyc/self-review";
 import { ADDRESS_MAX, composeAddress, kycDetailProblems, kycServerToday, type KycRulesField } from "@/lib/kyc/rules";
 import { identityClient, simulate } from "@/lib/stellar-clients";
+import { latestPrecheck } from "@/lib/data/kyc-precheck";
 
 /**
  * KYC data access.
@@ -59,6 +60,9 @@ const SubmissionInput = z.object({
   email: z.string().trim().email().max(320),
   documentType: z.enum(["passport", "drivers_license", "national_id"]),
   documentPath: z.string().trim().min(1).max(1024),
+  // The selfie for the pre-check's face comparison (Sprint 2, item 2.2).
+  // Optional, so a form loaded before it existed still submits.
+  selfiePath: z.string().trim().min(1).max(1024).nullish(),
   idNumber: z.string().trim().min(1).max(100),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"),
   documentExpiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"),
@@ -206,6 +210,9 @@ export async function submitOwnKyc(input: unknown) {
   if (!parsed.documentPath.startsWith(`${caller.userId}/`)) {
     throw new Error("That document wasn't uploaded from your account. Upload it again.");
   }
+  if (parsed.selfiePath && !parsed.selfiePath.startsWith(`${caller.userId}/selfie-`)) {
+    throw new Error("That selfie wasn't taken from your account. Take it again.");
+  }
 
   const supabase = await createClient();
 
@@ -217,6 +224,8 @@ export async function submitOwnKyc(input: unknown) {
     email: parsed.email,
     document_type: parsed.documentType,
     document_path: parsed.documentPath,
+    // Null on a resubmission without one, so an earlier selfie is let go of.
+    selfie_path: parsed.selfiePath ?? null,
     id_number: parsed.idNumber,
     date_of_birth: parsed.dateOfBirth,
     document_expires_on: parsed.documentExpiresOn,
@@ -493,19 +502,27 @@ export async function getSubmissionForReview(submissionId: string) {
     .maybeSingle();
   const withAccount = { ...data, account_name: profile?.display_name ?? null };
 
-  // A decided check's document has been deleted.
-  if (!data.document_path) return { ...withAccount, documentUrl: null };
+  // The AI pre-check's advice (item 2.2), of the documents now on file.
+  const withPrecheck = { ...withAccount, precheck: await latestPrecheck(data.id, data.updated_at) };
 
-  const { data: signed, error: signError } = await admin.storage
-    .from(DOCUMENTS_BUCKET)
-    // Long enough to review, short enough that a leaked URL expires quickly.
-    .createSignedUrl(data.document_path, 60 * 5);
+  // A decided check's document and selfie have been deleted.
+  if (!data.document_path) return { ...withPrecheck, documentUrl: null, selfieUrl: null };
 
-  if (signError) {
-    console.error("[kyc] Could not sign document URL:", signError.message);
-  }
+  // Long enough to review, short enough that a leaked URL expires quickly.
+  const sign = async (path: string | null) => {
+    if (!path) return null;
+    const { data: signed, error: signError } = await admin.storage
+      .from(DOCUMENTS_BUCKET)
+      .createSignedUrl(path, 60 * 5);
+    if (signError) console.error("[kyc] Could not sign a document URL:", signError.message);
+    return signed?.signedUrl ?? null;
+  };
 
-  return { ...withAccount, documentUrl: signed?.signedUrl ?? null };
+  return {
+    ...withPrecheck,
+    documentUrl: await sign(data.document_path),
+    selfieUrl: await sign(data.selfie_path),
+  };
 }
 
 /**

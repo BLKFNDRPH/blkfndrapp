@@ -38,6 +38,10 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: "a risk report's factors are .max(12)",
   },
+  "src/lib/kyc/precheck.ts": {
+    count: 4,
+    why: "a KYC pre-check's reason lists are each .max(REASON_CODES.length), and the result is written by the server",
+  },
 };
 
 /** The names a module binds zod to: `import { z } from "zod"`, `import * as z from "zod"`, `import { z as y } from "zod/v4"`. */

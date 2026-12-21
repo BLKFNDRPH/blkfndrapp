@@ -42,6 +42,8 @@ import { NETWORK_PASSPHRASE, SOROBAN_RPC_URL } from "@/lib/network";
 import { formatDay, renewalState } from "@/lib/kyc/renewal";
 import { RecordCheckDialog, type RecordTarget } from "./RecordCheckDialog";
 import { CaseDocument } from "./CaseDocument";
+import { PrecheckSummary } from "./PrecheckSummary";
+import type { PrecheckResult } from "@/lib/kyc/precheck";
 
 const IDENTITY_ID = process.env.NEXT_PUBLIC_BLKFNDR_IDENTITY_CONTRACT_ID || "";
 
@@ -83,6 +85,10 @@ interface CaseDetail {
   document_path?: string | null;
   /** Short-lived signed URL into the private bucket, minted server-side. */
   documentUrl: string | null;
+  /** The selfie filed with the ID, signed the same way; null if none or decided. */
+  selfieUrl?: string | null;
+  /** The AI pre-check's advice (item 2.2), or null when none ran. */
+  precheck?: (PrecheckResult & { createdAt: string }) | null;
   /** When it was read, so a reopened case whose signed URL has expired is read again. */
   fetchedAt: number;
 }
@@ -644,7 +650,7 @@ export function IdentityRegistryPanel() {
                   </div>
 
                   {/* Right Visual Column — Document Image */}
-                  <div className="md:w-[260px] lg:w-[300px] shrink-0 flex items-center justify-center p-6 md:p-8 bg-muted/10 md:border-l border-b md:border-b-0 border-border/60">
+                  <div className="md:w-[260px] lg:w-[300px] shrink-0 flex flex-col items-center justify-center p-6 md:p-8 bg-muted/10 md:border-l border-b md:border-b-0 border-border/60">
                     {/* The document lives in a private bucket, not IPFS. The URL
                         is signed server-side and expires in five minutes, so it
                         arrives only with an opened case. It is shown from an
@@ -671,8 +677,25 @@ export function IdentityRegistryPanel() {
                         )}
                       </div>
                     )}
+                    {/* The selfie filed with the ID, shown the same way. */}
+                    {isOpen && detail?.selfieUrl && (
+                      <div className="mt-4 w-full space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Selfie</p>
+                        <CaseDocument
+                          signedUrl={detail.selfieUrl}
+                          isPdf={false}
+                          onInspect={(objectUrl) => {
+                            setLightboxRotation(0);
+                            setLightboxZoom(1);
+                            setLightboxImage(objectUrl);
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {isOpen && detail && <PrecheckSummary precheck={detail.precheck} />}
 
                 {/* Footer Action Bar */}
                 <div className="flex items-center justify-between gap-4 px-6 md:px-8 py-5 bg-muted/15 border-t border-border/60 flex-wrap">

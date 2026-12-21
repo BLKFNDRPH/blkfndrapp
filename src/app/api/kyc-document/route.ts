@@ -60,8 +60,13 @@ export async function POST(request: NextRequest) {
   }
 
   let file: File | null = null;
+  // "selfie" for the selfie filed with the ID (Sprint 2, item 2.2); anything
+  // else is the ID document, as before.
+  let kind: "document" | "selfie" = "document";
   try {
-    file = (await request.formData()).get("file") as File | null;
+    const form = await request.formData();
+    file = form.get("file") as File | null;
+    if (form.get("kind") === "selfie") kind = "selfie";
   } catch {
     return NextResponse.json({ error: "Could not read the upload." }, { status: 400 });
   }
@@ -84,13 +89,16 @@ export async function POST(request: NextRequest) {
       { status: 415 },
     );
   }
+  if (kind === "selfie" && sniffed === "application/pdf") {
+    return NextResponse.json({ error: "The selfie must be a photo: PNG, JPEG or WebP." }, { status: 415 });
+  }
 
   // The prefix is the caller's own id, taken from the verified session rather
   // than from anything the request supplied. Even with the service-role client,
   // which bypasses RLS, a caller cannot write under someone else's prefix
   // because they never get to name it.
   const extension = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf" }[sniffed];
-  const path = `${userId}/document-${Date.now()}.${extension}`;
+  const path = `${userId}/${kind}-${Date.now()}.${extension}`;
 
   // Every upload gets a path of its own, so this never overwrites anything. The
   // document a resubmission replaces is deleted when the resubmission is filed,

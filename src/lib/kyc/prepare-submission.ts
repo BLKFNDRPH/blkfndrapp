@@ -30,9 +30,10 @@
  * the caller's identity is established there by verifying the JWT rather than
  * trusting a decoded copy of it.
  */
-export async function uploadKycDocument(file: File): Promise<string> {
+export async function uploadKycDocument(file: File, kind: "document" | "selfie" = "document"): Promise<string> {
   const body = new FormData();
   body.append("file", file);
+  body.append("kind", kind);
 
   const response = await fetch("/api/kyc-document", { method: "POST", body });
 

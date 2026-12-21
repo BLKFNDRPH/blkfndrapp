@@ -60,6 +60,13 @@ export async function submitKycRequest(
 > {
   try {
     await submitOwnKyc(input);
+    // The AI pre-check (item 2.2), advice for the reviewer, after the answer:
+    // the applicant is not kept waiting on a model.
+    const { precheckEnabled, runKycPrecheck } = await import("@/lib/data/kyc-precheck");
+    if (precheckEnabled()) {
+      const { userId } = await requireCaller();
+      after(() => runKycPrecheck(userId).then(() => undefined));
+    }
     return { success: true as const };
   } catch (error) {
     if (error instanceof KycDetailsError) {

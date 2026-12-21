@@ -286,3 +286,58 @@ describe("BF-H-04: no browser read of other applicants' KYC checks", () => {
     assert.deepEqual(assertRan(o, "reading your own check"), [{ status: "pending" }]);
   });
 });
+
+describe("2.2: the KYC pre-check's selfie and results stay server-side", () => {
+  test("the applicant can file a selfie path on their own pending check", async () => {
+    // The resubmit policy wants the check's wallet to be the linked one, so
+    // link it first, all inside one transaction that is rolled back.
+    await db.transaction(async (tx) => {
+      await tx.query(`update public.profiles set stellar_public_key = 'GBOBTESTADDRESS' where id = $1`, [BOB]);
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "authenticated", ...bob })]);
+      await tx.exec("set local role authenticated");
+      const res = await tx.query(`update public.kyc_requests set selfie_path = 'bob/selfie-1.jpg' where user_id = $1`, [BOB]);
+      assert.equal(res.affectedRows, 1);
+      await tx.rollback();
+    });
+  });
+
+  test("no browser role reads the selfie path, not even the applicant's own", async () => {
+    assertRefused(await as(db, "authenticated", bob, `select selfie_path from public.kyc_requests`), "reading a selfie path");
+  });
+
+  test("no browser role reads or writes pre-check results", async () => {
+    assertRefused(await as(db, "authenticated", bob, `select * from public.kyc_prechecks`), "an applicant reading pre-checks");
+    assertRefused(await as(db, "anon", null, `select * from public.kyc_prechecks`), "anon reading pre-checks");
+    assertRefused(
+      await as(db, "authenticated", bob,
+        `insert into public.kyc_prechecks (kyc_request_id, user_id, rules_version, recommendation, result)
+         select id, user_id, 1, 'looks-fine', '{}'::jsonb from public.kyc_requests where user_id = $1`, [BOB]),
+      "an applicant writing their own pre-check",
+    );
+  });
+
+  test("a decision clears the selfie path, and only a selfie still pointed at is kept", async () => {
+    await db.transaction(async (tx) => {
+      await tx.exec(`
+        insert into storage.buckets (id, name) values ('kyc-documents', 'kyc-documents') on conflict do nothing;
+        insert into storage.objects (bucket_id, name) values
+          ('kyc-documents', '${BOB}/document-1.png'),
+          ('kyc-documents', '${BOB}/selfie-1.jpg'),
+          ('kyc-documents', '${BOB}/selfie-0.jpg');
+        update public.kyc_requests
+          set document_path = '${BOB}/document-1.png', selfie_path = '${BOB}/selfie-1.jpg'
+          where user_id = '${BOB}';
+      `);
+      const pending = await tx.query<{ paths: string[] }>(`select public.kyc_documents_to_delete($1) as paths`, [BOB]);
+      assert.deepEqual(pending.rows[0].paths, [`${BOB}/selfie-0.jpg`]);
+
+      await tx.exec(`update public.kyc_requests set status = 'rejected' where user_id = '${BOB}'`);
+      const row = await tx.query<{ selfie_path: string | null; document_path: string | null }>(
+        `select selfie_path, document_path from public.kyc_requests where user_id = $1`, [BOB]);
+      assert.deepEqual(row.rows[0], { selfie_path: null, document_path: null });
+      const decided = await tx.query<{ paths: string[] }>(`select public.kyc_documents_to_delete($1) as paths`, [BOB]);
+      assert.equal(decided.rows[0].paths.length, 3);
+      await tx.rollback();
+    });
+  });
+});
