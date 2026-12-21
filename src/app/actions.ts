@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import {
   improveListingQuality,
   type ImproveListingQualityInput,
@@ -220,7 +221,12 @@ export async function triggerIndexerSync() {
   try {
     await requireAdmin();
     const { runIndexer } = await import("@/lib/event-indexer");
-    return { success: true, result: await runIndexer() };
+    const result = await runIndexer();
+    // As in the scheduled route: changed listings get a fresh risk report.
+    const { changedListings, rerunRiskForChangedListings } = await import("@/lib/risk/rerun");
+    const changed = changedListings(result);
+    if (changed.length > 0) after(() => rerunRiskForChangedListings(changed));
+    return { success: true, result };
   } catch (error) {
     return authFailure(error) ?? { success: false, error: "Indexer run failed." };
   }

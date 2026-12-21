@@ -2,6 +2,8 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProjectByVault } from "@/lib/data/projects";
+import { canonicalHash } from "@/lib/canonical-json";
+import { listingInput } from "@/lib/risk/inputs";
 
 /**
  * Public reads of stored risk reports.
@@ -74,9 +76,19 @@ export async function getRiskReportByHash(hash: string): Promise<StoredRiskRepor
   return toStored(data);
 }
 
-/** A vault's reports, newest first; null when the caller cannot see the listing. */
-export async function getRiskReportsForVault(vault: string, limit = 20): Promise<StoredRiskReport[] | null> {
-  if (!/^C[A-Z2-7]{55}$/.test(vault) || !(await visible(vault))) return null;
+/**
+ * A vault's reports, newest first, with the hash of its listing as it reads
+ * now: when that differs from the latest report's `inputs.listing`, the report
+ * was written from an earlier version of the listing and a re-run is due.
+ * Null when the caller cannot see the listing.
+ */
+export async function getRiskReportsForVault(
+  vault: string,
+  limit = 20,
+): Promise<{ reports: StoredRiskReport[]; listingHash: string } | null> {
+  if (!/^C[A-Z2-7]{55}$/.test(vault)) return null;
+  const project = await getProjectByVault(vault);
+  if (!project) return null;
   const { data, error } = await createAdminClient()
     .from("risk_reports")
     .select(COLUMNS)
@@ -84,5 +96,5 @@ export async function getRiskReportsForVault(vault: string, limit = 20): Promise
     .order("generated_at", { ascending: false })
     .limit(Math.min(Math.max(limit, 1), 100));
   if (error) throw new Error(`Could not read risk reports: ${error.message}`);
-  return (data ?? []).map(toStored);
+  return { reports: (data ?? []).map(toStored), listingHash: canonicalHash(listingInput(project)) };
 }

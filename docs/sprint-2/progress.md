@@ -81,7 +81,7 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 2.1 | Risk report on the project page before the stake step; re-run on listing change | ⬜ | — | — |
+| 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 built, not merged or deployed | — | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
 | 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | ⬜ | — | — |
 | 2.3 | SEP-1 `stellar.toml` | 🟡 built, not merged or deployed | — | `scripts/header-delivery.test.mjs`; live check pending, see [sep10-testing.md](../sep10-testing.md) |
 | 2.4 | SEP-10 challenge/response for wallet linking | 🟡 built, not merged or deployed | — | `src/lib/sep10/*.test.ts`; Testnet sign-in pending |

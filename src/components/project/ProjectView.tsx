@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { useProjectDetails } from "@/context/ProjectDetailsContext";
 import { MilestonePlan, MilestoneVoting, type MilestoneVaultState } from "./MilestoneVoting";
 import { VaultRecord } from "./VaultRecord";
+import { RiskReportCard, RiskSummaryLine, RISK_REPORT_ANCHOR } from "./RiskReport";
 import { ExpandableText } from "@/components/ui/expandable-text";
 import { MilestoneProofDialog, MilestoneProofView, parseProof } from "./MilestoneProof";
 import { ProjectLocation } from "./ProjectLocation";
@@ -731,6 +732,15 @@ export function ProjectView({
     </section>
   );
 
+  // ---- The risk report lives in Overview; the summary line opens it there ----
+  const openRiskReport = () => {
+    onTabChange("overview");
+    // After the tab has rendered the card.
+    requestAnimationFrame(() =>
+      document.getElementById(RISK_REPORT_ANCHOR)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
   // ---- Collecting a refund: a button, then the refund sheet in its place ----
   const openRefund = () => {
     // A stakeholder who pressed it in the Stages tab sees the sheet open in the
@@ -777,6 +787,8 @@ export function ProjectView({
               isFundFlow ? "w-full" : "w-full sm:w-auto sm:items-end lg:w-full lg:items-stretch",
             )}
           >
+            {/* The risk report's band, read before the stake step (item 2.1). */}
+            <RiskSummaryLine vault={project.vaultAddress} onOpenReport={openRiskReport} />
             <FundDialog
               project={project}
               isFundFlow={isFundFlow}
@@ -986,6 +998,8 @@ export function ProjectView({
                   ))}
                 </ul>
               </Disclosure>
+
+              <RiskReportCard vault={project.vaultAddress} />
 
               {/* A six-line preview with Read more that keeps the author's line
                   breaks (QA BUG-010, landed in the old dialog by #109). */}
