@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileText, Loader2, Upload } from "lucide-react";
+import { Camera, FileText, Loader2, Upload } from "lucide-react";
 import { submitKycRequest } from "@/app/actions";
 import { uploadKycDocument, computeDetailsHash } from "@/lib/kyc/prepare-submission";
 import { Button } from "@/components/ui/button";
@@ -39,12 +39,14 @@ const DOCUMENT_TYPES = [
 ] as const;
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const SELFIE_ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 type Field =
   | "fullName"
   | "email"
   | "document"
+  | "selfie"
   | "idNumber"
   | "dob"
   | "expiry"
@@ -132,6 +134,8 @@ export function IdentityForm({
   const [documentType, setDocumentType] = useState<string>("passport");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [selfie, setSelfie] = useState<File | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [idNumber, setIdNumber] = useState("");
   const [dob, setDob] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -142,6 +146,7 @@ export function IdentityForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const selfieInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!fullName && defaultName) setFullName(defaultName);
@@ -159,6 +164,16 @@ export function IdentityForm({
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  useEffect(() => {
+    if (!selfie) {
+      setSelfiePreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(selfie);
+    setSelfiePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selfie]);
 
   // The wallet this submission names: the one already on file for a
   // resubmission, else the one set up on the account, else none for now.
@@ -187,6 +202,20 @@ export function IdentityForm({
     setFile(picked);
   };
 
+  const pickSelfie = (picked: File | undefined) => {
+    clear("selfie");
+    if (!picked) return;
+    if (!SELFIE_ACCEPTED.includes(picked.type)) {
+      setProblems((p) => ({ ...p, selfie: "Use a photo: JPG, PNG or WebP." }));
+      return;
+    }
+    if (picked.size > MAX_BYTES) {
+      setProblems((p) => ({ ...p, selfie: "That photo is over 10 MB. Try again with a smaller one." }));
+      return;
+    }
+    setSelfie(picked);
+  };
+
   const check = (): Partial<Record<Field, string>> => {
     // The server runs the same rules again; these are for instant feedback.
     const out = onForm(
@@ -197,6 +226,7 @@ export function IdentityForm({
     );
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) out.email = "Enter an email address we can reach you on.";
     if (!file) out.document = "Add a photo or scan of your document.";
+    if (!selfie) out.selfie = "Add a selfie, so a reviewer can see it's you.";
     if (!consent) out.consent = "Tick this so a reviewer can check your document.";
     return out;
   };
@@ -225,6 +255,8 @@ export function IdentityForm({
       // The document goes to a private storage bucket and only its path is
       // recorded; identity documents are kept out of any table a query reaches.
       const documentPath = await uploadKycDocument(file!);
+      // Kept beside the document and deleted with it once a reviewer decides.
+      const selfiePath = await uploadKycDocument(selfie!, "selfie");
       const detailsHash = await computeDetailsHash({
         fullName,
         dateOfBirth: dob,
@@ -241,6 +273,7 @@ export function IdentityForm({
         email,
         documentType,
         documentPath,
+        selfiePath,
         idNumber,
         dateOfBirth: dob,
         documentExpiresOn: expiry,
@@ -395,6 +428,56 @@ export function IdentityForm({
             JPG, PNG, WebP or PDF, up to 10 MB.
           </p>
           {problem("document")}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="selfie">A selfie</Label>
+          {selfie ? (
+            <div className="flex items-center gap-3 rounded-lg border border-border p-3">
+              {selfiePreview && (
+                // A local object URL, so next/image has nothing to optimise.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={selfiePreview} alt="" className="h-16 w-16 shrink-0 rounded object-cover" />
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm">{selfie.name}</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => selfieInput.current?.click()}>
+                Retake
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => selfieInput.current?.click()}
+              data-problem={Boolean(problems.selfie)}
+              aria-describedby={describedBy("selfie", "selfie-hint")}
+              className={cn(
+                "flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-sm text-muted-foreground hover:bg-muted/40",
+                problems.selfie ? "border-destructive" : "border-border",
+              )}
+            >
+              <Camera className="h-6 w-6" aria-hidden="true" />
+              <span className="font-medium text-foreground">Take or choose a selfie</span>
+            </button>
+          )}
+          <input
+            ref={selfieInput}
+            id="selfie"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            // Opens the front camera on a phone; a computer shows the file picker.
+            capture="user"
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => {
+              pickSelfie(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <p id="selfie-hint" className="text-sm text-muted-foreground">
+            Your face, in good light, with nothing covering it. A reviewer compares it with the photo on your
+            document. It is deleted with your document once they decide.
+          </p>
+          {problem("selfie")}
         </div>
       </section>
 

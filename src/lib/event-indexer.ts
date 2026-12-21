@@ -304,11 +304,11 @@ const METADATA_RETRIES_PER_RUN = 5;
  * unresolved. The few that are tried per run keep a CID that never resolves —
  * a test pin, say — from costing more than a handful of fetches each time.
  */
-export async function resolvePendingMetadata() {
+export async function resolvePendingMetadata(listingsChanged?: Set<string>) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("projects")
-    .select("id, project_id, title, metadata_cid")
+    .select("id, project_id, title, metadata_cid, vault_address")
     .like("title", "Project #%")
     .neq("metadata_cid", "")
     .order("created_on_chain_at", { ascending: false })
@@ -350,12 +350,25 @@ export async function resolvePendingMetadata() {
         .eq("project_id", project.id)
         .eq("milestone_id", metaId(m.id));
     }
+    if (project.vault_address) listingsChanged?.add(project.vault_address);
     resolved++;
   }
   return { pending: pending.length, resolved };
 }
 
-async function handleEvent(topic1: string, topic2: string, payload: any[], contractId: string, ledger: number, closedAt?: string) {
+/**
+ * `listingsChanged` collects the vaults whose listing copy this pass wrote, so
+ * the caller can queue a fresh risk report for each (item 2.1).
+ */
+async function handleEvent(
+  topic1: string,
+  topic2: string,
+  payload: any[],
+  contractId: string,
+  ledger: number,
+  closedAt: string | undefined,
+  listingsChanged: Set<string>,
+) {
   const key = `${topic1}/${topic2}`;
 
   switch (key) {
@@ -414,6 +427,9 @@ async function handleEvent(topic1: string, topic2: string, payload: any[], contr
           ...milestoneCopy(metadata, m.id),
         })),
       );
+      // Only once the copy is real: a "Project #N" placeholder is not worth a
+      // report, and resolvePendingMetadata queues one when the copy arrives.
+      if (metadata) listingsChanged.add(String(vaultAddress));
       return;
     }
 
@@ -530,6 +546,8 @@ async function indexOnce() {
     latestLedger,
   });
 
+  const listingsChanged = new Set<string>();
+
   // New events are handled and failed ones retried; see handleEvents.
   const { processed, failed, gaveUp, handledThrough, failedLedger } = await handleEvents({
     events,
@@ -543,6 +561,7 @@ async function indexOnce() {
         event.contractId,
         event.ledger,
         event.ledgerClosedAt ?? undefined,
+        listingsChanged,
       ),
   });
 
@@ -556,7 +575,7 @@ async function indexOnce() {
   // that keeps balances and statuses current.
   let metadata: { pending: number; resolved: number } | { error: string };
   try {
-    metadata = await resolvePendingMetadata();
+    metadata = await resolvePendingMetadata(listingsChanged);
   } catch (err) {
     metadata = { error: String(err) };
     console.warn("[Indexer] Metadata retry pass failed:", err);
@@ -579,5 +598,8 @@ async function indexOnce() {
     currentLedger: advanced ? nextCursor : stored,
     metadata,
     creatorsNamed,
+    // Vaults whose listing copy this pass wrote; the caller queues a risk
+    // report re-run for each (src/lib/risk/rerun.ts).
+    listingsChanged: [...listingsChanged],
   };
 }

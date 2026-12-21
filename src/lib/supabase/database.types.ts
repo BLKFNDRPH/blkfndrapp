@@ -361,6 +361,7 @@ export type Database = {
           id_number: string | null
           rejection_reason: string
           residential_address: string | null
+          selfie_path: string | null
           status: string
           stellar_address: string | null
           updated_at: string
@@ -381,6 +382,7 @@ export type Database = {
           id_number?: string | null
           rejection_reason?: string
           residential_address?: string | null
+          selfie_path?: string | null
           status?: string
           stellar_address?: string | null
           updated_at?: string
@@ -401,6 +403,7 @@ export type Database = {
           id_number?: string | null
           rejection_reason?: string
           residential_address?: string | null
+          selfie_path?: string | null
           status?: string
           stellar_address?: string | null
           updated_at?: string
@@ -412,6 +415,57 @@ export type Database = {
             foreignKeyName: "kyc_requests_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kyc_prechecks: {
+        Row: {
+          created_at: string
+          id: number
+          id_fingerprint: string | null
+          kyc_request_id: string
+          model: string | null
+          recommendation: string
+          result: Json
+          rules_version: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          id_fingerprint?: string | null
+          kyc_request_id: string
+          model?: string | null
+          recommendation: string
+          result: Json
+          rules_version: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          id_fingerprint?: string | null
+          kyc_request_id?: string
+          model?: string | null
+          recommendation?: string
+          result?: Json
+          rules_version?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kyc_prechecks_kyc_request_id_fkey"
+            columns: ["kyc_request_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kyc_prechecks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },

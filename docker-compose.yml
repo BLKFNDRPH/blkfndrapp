@@ -216,6 +216,16 @@ services:
       - UNSLOTH_API_KEY=${UNSLOTH_API_KEY:-}
       - UNSLOTH_MODEL=${UNSLOTH_MODEL:-}
 
+      # ── KYC AI pre-check (SECRET) ────────────────────────────────────────
+      # Runs on Testnet when an identity check is filed and gives reviewers
+      # advice, using the Unsloth model above. KYC_FINGERPRINT_SECRET keys the
+      # ID fingerprint the duplicate check compares: at least 32 characters
+      # (openssl rand -hex 32), set once and never changed, or every stored
+      # fingerprint stops matching. Unset turns the duplicate check off.
+      # KYC_PRECHECK_MAINNET=1 runs the pre-check on Mainnet too.
+      - KYC_FINGERPRINT_SECRET=${KYC_FINGERPRINT_SECRET:-}
+      - KYC_PRECHECK_MAINNET=${KYC_PRECHECK_MAINNET:-}
+
       # ── Email (optional) ─────────────────────────────────────────────────
       # Notifications are also emailed through Resend once a key is set. Set
       # it in the admin console (Settings → Resend API key), which keeps it in

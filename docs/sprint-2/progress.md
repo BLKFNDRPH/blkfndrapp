@@ -1,6 +1,6 @@
 # BLKFNDR — Sprint 2 progress (Instawards SOW)
 
-_Last updated: 2026-12-16 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
+_Last updated: 2026-12-21 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
 
 Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The platform-wide status stays in the root [progress.md](../../progress.md).
 
@@ -81,10 +81,10 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 2.1 | Risk report on the project page before the stake step; re-run on listing change | ⬜ | — | — |
-| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | ⬜ | — | — |
-| 2.3 | SEP-1 `stellar.toml` | 🟡 built, not merged or deployed | — | `scripts/header-delivery.test.mjs`; live check pending, see [sep10-testing.md](../sep10-testing.md) |
-| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 built, not merged or deployed | — | `src/lib/sep10/*.test.ts`; Testnet sign-in pending |
+| 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 PR open, not deployed | #268 | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
+| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 PR open, not deployed; migration `20261221120000_kyc_precheck` applied to live 2026-12-21 (recorded as `20261221125242`) | #268 | `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block); not yet run against a real model or on a test submission |
+| 2.3 | SEP-1 `stellar.toml` | ✅ | #255, #257 | Live 2026-12-21: `https://blkfndr.com/.well-known/stellar.toml` answers 200, `text/plain`, `access-control-allow-origin: *`, Testnet passphrase, `WEB_AUTH_ENDPOINT`, `SIGNING_KEY` `GBZLEU…TIUG`; parsed by the Stellar SDK's `StellarToml.Resolver`; signing key unfunded on Testnet (Horizon 404). `scripts/header-delivery.test.mjs` |
+| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 deployed; challenge verified, wallet sign-in pending | #255, #257 | Live 2026-12-21: `GET /api/auth/sep10?account=G…` returns a challenge that the SDK's `WebAuth.readChallengeTx` accepts against the toml's `SIGNING_KEY`, Testnet passphrase and home domain `blkfndr.com`. `src/lib/sep10/*.test.ts`. Still to do: sign in with a real wallet (manual steps 3–5 in [sep10-testing.md](../sep10-testing.md)) |
 | 2.5 | Governance handover rehearsed on the reference deployment | ⬜ | — | — |
 | 2.6 | Funnel view | ⬜ | — | — |
 | 2.7 | First live onboarding session | ⬜ | — | — |
@@ -93,7 +93,7 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 |---|---|---|
 | Risk Analysis visible to backers, hashes verifiable on Stellar Expert | ⬜ | — |
 | KYC pre-check running on test submissions | ⬜ | — |
-| `stellar.toml` online; SEP-10 working | ⬜ | — |
+| `stellar.toml` online; SEP-10 working | 🟡 toml online; SEP-10 challenge verified, wallet sign-in not yet | See 2.3 and 2.4 |
 | First campaign users staking | ⬜ | stake tx: — |
 
 ## Week 3 — 7–11 Dec
@@ -140,7 +140,7 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 | # | Decision | Needed by | Answer | Decided |
 |---|---|---|---|---|
 | D1 | Which key signs report anchors: managed attestor key or ops key | Day 1 | A dedicated attestor key, not the ops key | 2026-11-25, project owner |
-| D2 | Selfie-match engine; selfies stored or discarded | End of week 1 | _open_ | — |
+| D2 | Selfie-match engine; selfies stored or discarded | End of week 1 | The Unsloth vision model already used for listings, as a hint only (a reviewer still compares faces). Selfies are stored in the private `kyc-documents` bucket and deleted with the ID once a reviewer decides. Duplicates use a keyed HMAC fingerprint of the ID number, kept after the decision. The pre-check runs on Testnet and is shown to reviewers only | 2026-12-21, project owner |
 | D3 | Fee sponsorship: daily cap per account, total budget | Before 1.6 ships | 20 sponsored transactions per account per UTC day and 10 XLM total fees per UTC day (the defaults), and at most 1 XLM per fee-bump (`SPONSOR_MAX_FEE_STROOPS=10000000`; the 0.1 XLM default refused real stakes, which bid 0.13–0.82 XLM) | 2026-12-16, project owner; per-fee-bump limit raised the same day |
 | D4 | Owner signing dates in weeks 2 and 3 | End of week 1 | _open_ | — |
 | D5 | Risk band on-chain, or only the report hash | Day 1 | The report hash only; the band stays in the off-chain report | 2026-11-25, project owner |

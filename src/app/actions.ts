@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import {
   improveListingQuality,
   type ImproveListingQualityInput,
@@ -59,6 +60,13 @@ export async function submitKycRequest(
 > {
   try {
     await submitOwnKyc(input);
+    // The AI pre-check (item 2.2), advice for the reviewer, after the answer:
+    // the applicant is not kept waiting on a model.
+    const { precheckEnabled, runKycPrecheck } = await import("@/lib/data/kyc-precheck");
+    if (precheckEnabled()) {
+      const { userId } = await requireCaller();
+      after(() => runKycPrecheck(userId).then(() => undefined));
+    }
     return { success: true as const };
   } catch (error) {
     if (error instanceof KycDetailsError) {
@@ -220,7 +228,12 @@ export async function triggerIndexerSync() {
   try {
     await requireAdmin();
     const { runIndexer } = await import("@/lib/event-indexer");
-    return { success: true, result: await runIndexer() };
+    const result = await runIndexer();
+    // As in the scheduled route: changed listings get a fresh risk report.
+    const { changedListings, rerunRiskForChangedListings } = await import("@/lib/risk/rerun");
+    const changed = changedListings(result);
+    if (changed.length > 0) after(() => rerunRiskForChangedListings(changed));
+    return { success: true, result };
   } catch (error) {
     return authFailure(error) ?? { success: false, error: "Indexer run failed." };
   }
