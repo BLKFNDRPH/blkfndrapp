@@ -6,6 +6,7 @@ import {
   unbanUser,
   getHealth,
 } from "@/lib/data/moderation";
+import { getCampaignFunnel } from "@/lib/data/campaign-funnel";
 import { authFailure } from "@/lib/auth/guards";
 
 /**
@@ -54,5 +55,13 @@ export async function getHealthAction() {
     return { success: true as const, health: await getHealth() };
   } catch (error) {
     return fail(error, "Could not read platform health.");
+  }
+}
+
+export async function getCampaignFunnelAction() {
+  try {
+    return { success: true as const, funnel: await getCampaignFunnel() };
+  } catch (error) {
+    return fail(error, "Could not read the campaign funnel.");
   }
 }

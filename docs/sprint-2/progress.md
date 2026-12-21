@@ -44,14 +44,14 @@ Read on 24 Nov 2026 (about 15:55 UTC), read-only, not inferred from merges. The 
 
 Recorded once, before the campaign opens (plan item 1.5). Every campaign result is measured against this. Read from the live database on 24 Nov 2026, 15:55 UTC; no account had been created since 19 Nov, so the account figures are what they were on 23 Nov.
 
-| Measure | Baseline (24 Nov) | Latest | Change |
+| Measure | Baseline (24 Nov) | Latest (21 Dec) | Change |
 |---|---:|---:|---:|
-| Accounts | 30 | — | — |
-| Accounts with a linked wallet | 18 | — | — |
-| KYC-approved accounts | 16 | — | — |
-| Distinct stakers | 15 wallets (10 of them linked to an account) | — | — |
-| Builder vaults opened | 28, by 15 builders | — | — |
-| Referred sign-ups | 0 | — | — |
+| Accounts | 30 | 30 | 0 |
+| Accounts with a linked wallet | 18 | 18 | 0 |
+| KYC-approved accounts | 16 | 17 | +1 |
+| Distinct stakers | 15 wallets (10 of them linked to an account) | 16 wallets | +1 |
+| Builder vaults opened | 28, by 15 builders | 29 | +1 |
+| Referred sign-ups | 0 | 0 | 0 |
 
 How each was counted: accounts from `auth.users`; linked wallets from profiles with a wallet address; KYC-approved from distinct users with an approved request (2 more were rejected); stakers from distinct wallets in indexed `DEPOSIT/CONTRIB` events, across 16 vaults; vaults from the factory's `get_project_count`.
 
@@ -81,12 +81,12 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 PR open, not deployed | #268 | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
-| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 PR open, not deployed; migration `20261221120000_kyc_precheck` applied to live 2026-12-21 (recorded as `20261221125242`) | #268 | `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block); not yet run against a real model or on a test submission |
+| 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 merged, not deployed | #268 | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
+| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 merged, not deployed; migration `20261221120000_kyc_precheck` applied to live 2026-12-21 (recorded as `20261221125242`) | #268 | `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block); not yet run against a real model or on a test submission |
 | 2.3 | SEP-1 `stellar.toml` | ✅ | #255, #257 | Live 2026-12-21: `https://blkfndr.com/.well-known/stellar.toml` answers 200, `text/plain`, `access-control-allow-origin: *`, Testnet passphrase, `WEB_AUTH_ENDPOINT`, `SIGNING_KEY` `GBZLEU…TIUG`; parsed by the Stellar SDK's `StellarToml.Resolver`; signing key unfunded on Testnet (Horizon 404). `scripts/header-delivery.test.mjs` |
 | 2.4 | SEP-10 challenge/response for wallet linking | 🟡 deployed; challenge verified, wallet sign-in pending | #255, #257 | Live 2026-12-21: `GET /api/auth/sep10?account=G…` returns a challenge that the SDK's `WebAuth.readChallengeTx` accepts against the toml's `SIGNING_KEY`, Testnet passphrase and home domain `blkfndr.com`. `src/lib/sep10/*.test.ts`. Still to do: sign in with a real wallet (manual steps 3–5 in [sep10-testing.md](../sep10-testing.md)) |
 | 2.5 | Governance handover rehearsed on the reference deployment | ⬜ | — | — |
-| 2.6 | Funnel view | ⬜ | — | — |
+| 2.6 | Funnel view | 🟡 built, not merged | — | Admin → **Funnel** (owners and platform admins): accounts made since the baseline through link wallet → claim practice USDC → stake, all or referred only, and the six baseline measures now. `src/lib/campaign/funnel.test.ts`. No migration. On 21 Dec live had no account made since the baseline, so the funnel itself is empty; the baseline table reads 30 accounts, 18 linked, 17 KYC-approved, 16 staker wallets, 29 vaults, 0 referred |
 | 2.7 | First live onboarding session | ⬜ | — | — |
 
 | Expected output | Met? | Evidence |

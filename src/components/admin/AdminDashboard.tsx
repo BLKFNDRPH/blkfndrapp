@@ -18,6 +18,7 @@ import {
   Cog,
   UserX,
   Activity,
+  Filter,
   Eye,
   EyeOff,
   Lock,
@@ -72,6 +73,7 @@ import { PlatformGovernanceView } from "./PlatformGovernanceView";
 import { SettingsView } from "./SettingsView";
 import { UsersView } from "./UsersView";
 import { HealthView } from "./HealthView";
+import { FunnelView } from "./FunnelView";
 import {
   useProjects,
   usePlatformInfo,
@@ -178,7 +180,7 @@ export function AdminDashboard() {
   const [projects, setProjects] = useState(contextProjects);
   const [visibleRecentCount, setVisibleRecentCount] = useState(5);
   const [adminView, setAdminView] = useState<
-    "projects" | "admins" | "vault" | "governance" | "settings" | "identity" | "categories" | "users" | "health"
+    "projects" | "admins" | "vault" | "governance" | "settings" | "identity" | "categories" | "users" | "health" | "funnel"
   >("projects");
 
   // Which tabs a role may see. Owners see everything; each moderator sees the
@@ -191,9 +193,9 @@ export function AdminDashboard() {
   >(null);
 
   const VIEWS_BY_ROLE: Record<string, Array<typeof adminView>> = {
-    owner: ["projects", "identity", "admins", "vault", "governance", "settings", "categories", "users", "health"],
+    owner: ["projects", "identity", "admins", "vault", "governance", "settings", "categories", "users", "health", "funnel"],
     kyc_manager: ["identity"],
-    platform_admin: ["users", "health", "projects"],
+    platform_admin: ["users", "health", "funnel", "projects"],
     project_approver: ["projects"],
     accountant: ["vault"],
   };
@@ -640,6 +642,21 @@ export function AdminDashboard() {
                 >
                   <Activity className="h-4 w-4" />
                   Health
+                </button>
+              )}
+              {canSee("funnel") && (
+                <button
+                  type="button"
+                  onClick={() => setAdminView("funnel")}
+                  className={cn(
+                    "flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all",
+                    adminView === "funnel"
+                      ? "bg-accent text-accent-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Filter className="h-4 w-4" />
+                  Funnel
                 </button>
               )}
               {canSee("categories") && (
@@ -1159,6 +1176,18 @@ export function AdminDashboard() {
               transition={{ duration: 0.3 }}
             >
               <HealthView />
+            </motion.div>
+          )}
+
+          {canSee("funnel") && adminView === "funnel" && (
+            <motion.div
+              key="funnel-view"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <FunnelView />
             </motion.div>
           )}
 
