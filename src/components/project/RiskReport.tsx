@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { EXPLORER_BASE, EXPLORER_EXPLAINER } from "@/lib/network";
 import {
-  anchorTxUrl,
+  anchorUrl,
+  findingSource,
   bandCopy,
   inputLabel,
   isStale,
@@ -185,7 +186,7 @@ function RiskReportBody({ state }: { state: State }) {
                 <ArrowDown className="mt-0.5 h-4 w-4 shrink-0 text-green-600 dark:text-green-400" aria-label="Lowers the risk" />
               )}
               <span>
-                {f.detail} <span className="text-muted-foreground">({inputLabel(f.input)})</span>
+                {f.detail} <span className="text-muted-foreground">({findingSource(f.input, f.code)})</span>
               </span>
             </li>
           ))}
@@ -212,7 +213,7 @@ function RiskReportBody({ state }: { state: State }) {
           </a>
           {latest.anchor ? (
             <a
-              href={anchorTxUrl(EXPLORER_BASE, latest.anchor.tx)}
+              href={anchorUrl(EXPLORER_BASE, latest.anchor)}
               target="_blank"
               rel="noopener noreferrer"
               title={EXPLORER_EXPLAINER}
