@@ -16,6 +16,7 @@ import { createAnonClient } from "@/lib/supabase/anon";
 import { canonicalHash } from "@/lib/canonical-json";
 import { unslothBase } from "@/lib/ai/unsloth";
 import { maxReportsPerDay, planRun } from "@/lib/risk/run-plan";
+import { FeeOverLimitError } from "@/lib/fee-limit";
 
 /**
  * The risk pipeline (Sprint 2, item 1.2): for each listed vault, read its three
@@ -34,7 +35,8 @@ import { maxReportsPerDay, planRun } from "@/lib/risk/run-plan";
  * anchor (R-2). The model is asked only when something changed (R-7). No more
  * than RISK_MAX_REPORTS_PER_DAY reports are stored in 24 hours, force aside
  * (R-2). And one run at a time in this process, so the scheduled run and a
- * re-run cannot both write a report for one change (R-9).
+ * re-run cannot both write a report for one change (R-9). An anchor that costs
+ * more than RISK_MAX_ANCHOR_FEE_XLM is left for a later run.
  */
 
 export interface RiskRunOptions {
@@ -61,6 +63,7 @@ export interface RiskRunResult {
   checked: number;
   written: number;
   anchored: number;
+  /** Why reports were left unanchored: not configured, or the fee is over the limit. */
   anchorSkipped: string | null;
   vaults: RiskRunVault[];
   anchorErrors: { hash: string; error: string }[];
@@ -276,6 +279,12 @@ async function runOnce(opts: RiskRunOptions): Promise<RiskRunResult> {
       if (updateError) throw new Error(`Anchored in ${anchor.tx} but not recorded: ${updateError.message}`);
       result.anchored++;
     } catch (e) {
+      // The price is the network's, not this report's: the rest would be
+      // quoted the same, so leave them all for the next run.
+      if (e instanceof FeeOverLimitError) {
+        result.anchorSkipped = `${e.message}. Trying again next run.`;
+        break;
+      }
       result.anchorErrors.push({ hash: r.report_hash, error: String(e).slice(0, 300) });
     }
   }

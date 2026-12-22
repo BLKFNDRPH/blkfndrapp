@@ -77,6 +77,15 @@ while the registry was out of reach.
   run. A run with `{"force": true}` is an operator's own and is not held back.
 - One run at a time: a scheduled run and an indexer re-run queue behind each
   other.
+- An anchor that would cost more than `RISK_MAX_ANCHOR_FEE_XLM` (default 1) is
+  not signed. The run stops anchoring, puts the price in `anchorSkipped`, and
+  the next run tries again. Storage rent climbs steeply when the network holds
+  more than its target: on 22 Dec 2026 a Testnet anchor was quoted at about
+  20,500 XLM, against 0.04 in November.
+
+Anchoring also needs `keep-alive-cron`, which holds the registry's own storage
+above 30 days. Without it, the next anchor is charged for the registry's top-up,
+at least 7 XLM, and stays over the limit.
 
 After a change to the rules (`RULES_VERSION` in
 [rules.ts](../src/lib/risk/rules.ts)), the next run rewrites every listed
@@ -106,14 +115,19 @@ vault code once added about 60 XLM to every project launch.
 
 [src/lib/ttl-keeper.ts](../src/lib/ttl-keeper.ts) reads the TTL of every shared
 instance and code entry: the factory, identity registry, attestation registry,
-admin roster, Operations Vault, the treasury (read from the factory's fee
-wallet), and the vault code the factory currently deploys. It restores anything
+admin roster, Operations Vault, report-anchor registry, the treasury (read from
+the factory's fee wallet), and the vault code the factory currently deploys. It restores anything
 archived and extends anything with under 40 days left to 60 days. The threshold
 sits above the contracts' own 30-day top-up, which otherwise charges the first
 launch or stake after a quiet spell for the days since the last one. When
 nothing is due it sends nothing and returns `skipped`. Project vaults still raising
 are included (instance, contributor list and token balance); once a vault stops
 raising it is extended only by its own calls.
+
+One run spends at most `KEEP_ALIVE_MAX_FEE_XLM` (default 50). Entries whose fee
+does not fit are listed in `overLimit` with their price and tried again the next
+day. If they stay there for weeks, the entries lapse, and whoever uses them next
+pays to restore them, so check the log when `overLimit` is not empty.
 
 A dry run reports what is due and the simulated cost, and sends nothing:
 
@@ -306,6 +320,8 @@ stellar contract id asset --asset USDC:<ISSUER_G_ADDRESS> --network testnet
 | `BLKFNDR_REPORT_ANCHOR_CONTRACT_ID` | To anchor risk reports | [anchor.ts](../src/lib/risk/anchor.ts) | The report-anchor registry's address (`C…`). Read at run time, so no rebuild. Without it reports are stored and shown as not anchored yet. |
 | `RISK_ATTESTOR_SECRET` | To anchor risk reports | [anchor.ts](../src/lib/risk/anchor.ts) | Secret seed of the attestor key on the registry's roster. Used for nothing else; keep only fee money on it. |
 | `RISK_MAX_REPORTS_PER_DAY` | No | [run-plan.ts](../src/lib/risk/run-plan.ts) | Most reports stored in 24 hours. Default 200. |
+| `RISK_MAX_ANCHOR_FEE_XLM` | No | [fee-limit.ts](../src/lib/fee-limit.ts) | Most XLM one report anchor may cost. Default 1; 0 anchors nothing. Anything that is not a plain amount counts as unset. |
+| `KEEP_ALIVE_MAX_FEE_XLM` | No | [fee-limit.ts](../src/lib/fee-limit.ts) | Most XLM one keep-alive run may spend. Default 50; 0 pays nothing. Anything that is not a plain amount counts as unset. |
 | `KYC_FINGERPRINT_SECRET` | For the KYC duplicate check | [fingerprint.ts](../src/lib/kyc/fingerprint.ts) | At least 32 characters (`openssl rand -hex 32`). Keys the ID fingerprint the pre-check's duplicate check compares. Set once and never change it: a new value makes every stored fingerprint stop matching. Unset turns the duplicate check off. See [Private data](privacy.md#ai-pre-check) |
 | `KYC_PRECHECK_MAINNET` | No | [kyc-precheck.ts](../src/lib/data/kyc-precheck.ts) | `1` runs the KYC AI pre-check on Mainnet too. Unset: Testnet only |
 | `RESEND_API_KEY` | No | [secrets.ts](../src/lib/secrets.ts) | Env fallback for the `resend_api_key` Vault secret, which the notification emails cron sends with. Prefer the Vault (Settings in the admin console). Without either, nothing is emailed |
