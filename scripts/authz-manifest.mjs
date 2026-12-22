@@ -105,6 +105,7 @@ export const ACTIONS = {
   "src/actions/moderation.ts#banUserAction": { level: { roles: ["platform_admin"] }, args: [UUID, "reason"] },
   "src/actions/moderation.ts#unbanUserAction": { level: { roles: ["platform_admin"] }, args: [UUID] },
   "src/actions/moderation.ts#getHealthAction": { roles: ["platform_admin"] },
+  "src/actions/moderation.ts#getCampaignFunnelAction": { roles: ["platform_admin"] },
 
   // src/actions/project-moderation.ts
   "src/actions/project-moderation.ts#flagProjectAction": { level: "admin", args: ["1", "reason"] },

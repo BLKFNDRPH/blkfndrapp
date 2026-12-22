@@ -17,7 +17,7 @@ import { MAX_ATTEMPTS } from "@/lib/indexer-scan";
  * silenced account whose listings still sell.
  */
 
-async function requirePlatformAdmin() {
+export async function requirePlatformAdmin() {
   const caller = await requireCaller();
   const supabase = await createClient();
   // has_admin_role is true for the role or for an owner. The write itself is
