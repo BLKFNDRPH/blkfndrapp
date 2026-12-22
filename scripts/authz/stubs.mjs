@@ -145,11 +145,43 @@ function authApi(client) {
   );
 }
 
+/**
+ * kyc_decide_logged (20261222120000_kyc_decide_logged.sql) on the test's rows,
+ * with the function's own conditions; supabase/tests/policies.test.ts runs the
+ * real one. Undefined when the test gave no rows, so the call is only recorded.
+ */
+function decideLogged(kind, args) {
+  const rows = authz.db?.kyc_requests;
+  if (!rows) return undefined;
+  const row = rows.find(
+    (r) =>
+      r.id === args.p_request &&
+      r.user_id !== args.p_reviewer &&
+      args.p_from.includes(r.status) &&
+      (args.p_seen == null || r.updated_at === args.p_seen),
+  );
+  if (!row) return [];
+  const values = { status: args.p_status, rejection_reason: args.p_reason };
+  record(`${kind}: update kyc_requests`);
+  authz.writes.push({ client: kind, op: "update", table: "kyc_requests", values, matched: 1 });
+  Object.assign(row, values);
+  (authz.db.kyc_review_log ??= []).push({
+    kyc_request_id: row.id,
+    applicant_id: row.user_id,
+    reviewer_id: args.p_reviewer,
+    action: args.p_action,
+    ai_agrees: args.p_ai_agrees,
+    note: args.p_note,
+  });
+  return [{ applicant: row.user_id, approved_until: row.verified_until ?? null }];
+}
+
 function client(kind) {
   return {
     from: (table) => query(table, kind),
     rpc: (name, args) => {
-      const answer = kind === "session" ? roleAnswer(name, args) : undefined;
+      const answer =
+        kind === "session" ? roleAnswer(name, args) : name === "kyc_decide_logged" ? decideLogged(kind, args) : undefined;
       if (answer === undefined) record(`${kind}: rpc ${name}`);
       const result = { data: answer ?? null, error: null };
       const thenable = { then: (res, rej) => Promise.resolve(result).then(res, rej), throwOnError: () => thenable };

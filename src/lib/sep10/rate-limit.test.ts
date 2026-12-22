@@ -29,3 +29,19 @@ test("one client hitting its limit does not block another", () => {
   assert.ok(allow("t:ip:b", { limit: 30, windowMs: 60_000, now }));
   assert.ok(allow("t:ip:a", { limit: 30, windowMs: 60_000, now: now + 60_000 }));
 });
+
+test("audit R-5: filling the table does not hand a limited client a fresh allowance", async () => {
+  const { MAX_BUCKETS } = await import("./rate-limit.ts");
+  const now = 5_000_000;
+  const opts = { limit: 2, windowMs: 60_000, now };
+  // Many other callers first, so the client under test is among the newest.
+  for (let i = 0; i < MAX_BUCKETS - 1; i++) allow(`r5:filler:${i}`, opts);
+  assert.equal(allow("r5:victim", opts), true);
+  assert.equal(allow("r5:victim", opts), true);
+  assert.equal(allow("r5:victim", opts), false);
+  // A flood of new addresses arrives. The table makes room, but not by forgetting everyone.
+  for (let i = 0; i < 500; i++) allow(`r5:flood:${i}`, opts);
+  assert.equal(allow("r5:victim", opts), false, "still limited inside its window");
+  // Once its window is over it starts again.
+  assert.equal(allow("r5:victim", { ...opts, now: now + 60_000 }), true);
+});

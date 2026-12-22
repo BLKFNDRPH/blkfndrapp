@@ -255,6 +255,46 @@ describe("G4-M2: a KYC reviewer cannot decide, attest or revoke their own check"
     assert.deepEqual(res, { success: true });
     assert.equal(authz.db.kyc_requests[1].status, "approved");
     assert.equal(authz.db.admin_audit_log.length, 0);
+    assert.equal(authz.db.kyc_review_log.length, 1, "the decision is on the review log");
+    assert.equal(authz.db.kyc_review_log[0].reviewer_id, REVIEWER.sub);
+  });
+
+  // Week 2 audit, K-4: what is decided is what the reviewer's screen showed.
+  test("a check resubmitted since the reviewer opened it is not decided or attested", async () => {
+    const SEEN = "2026-12-22T01:00:00.000001+00:00";
+    const NOW = "2026-12-22T01:05:00.000001+00:00";
+    const resubmitted = () => {
+      const db = rows();
+      db.kyc_requests[1].updated_at = NOW;
+      return db;
+    };
+    for (const act of [
+      () => mods.actions.updateKycRequestStatus(ALICE_CHECK, "rejected", "blurry", undefined, SEEN),
+      () => mods.actions.attestKycAction(ALICE_CHECK, undefined, SEEN),
+    ]) {
+      reset(REVIEWER, resubmitted());
+      const res = await quietly(act);
+      assert.equal(res.success, false);
+      assert.match(res.error, /changed while you were deciding it/);
+      assert.equal(authz.db.kyc_requests[1].status, "pending");
+      assert.deepEqual(authz.effects, [], "nothing was written, attested or sent");
+    }
+
+    reset(REVIEWER, resubmitted());
+    const res = await quietly(() => mods.actions.updateKycRequestStatus(ALICE_CHECK, "rejected", "blurry", undefined, NOW));
+    assert.deepEqual(res, { success: true });
+  });
+
+  // Week 2 audit, K-2: a decision is made once per submission.
+  test("a decided check is not decided again", async () => {
+    const db = rows();
+    db.kyc_requests[1].status = "rejected";
+    reset(REVIEWER, db);
+    const res = await quietly(() => mods.actions.updateKycRequestStatus(ALICE_CHECK, "approved"));
+    assert.equal(res.success, false);
+    assert.match(res.error, /already been decided/);
+    assert.equal(authz.db.kyc_requests[1].status, "rejected");
+    assert.deepEqual(authz.effects, []);
   });
 
   test("and another reviewer decides the first reviewer's check", async () => {

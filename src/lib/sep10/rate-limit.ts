@@ -30,10 +30,30 @@ export function clientKey(headers: Headers, header: string | null = trustedIpHea
   return "global";
 }
 
+/** Buckets kept at once. */
+export const MAX_BUCKETS = 10_000;
+
+/**
+ * Make room without forgetting anyone still inside their window: clearing the
+ * whole table would hand every caller a fresh allowance, and a caller with
+ * many addresses could do that on purpose (week 2 audit, R-5). Expired
+ * buckets go first; if the table is still full, the oldest go.
+ */
+function makeRoom(windowMs: number, now: number): void {
+  for (const [k, b] of buckets) if (now - b.start >= windowMs) buckets.delete(k);
+  // A Map keeps insertion order, and a bucket is re-inserted when its window
+  // restarts, so the first keys are the oldest windows.
+  for (const k of buckets.keys()) {
+    if (buckets.size < MAX_BUCKETS) break;
+    buckets.delete(k);
+  }
+}
+
 export function allow(key: string, { limit, windowMs, now = Date.now() }: { limit: number; windowMs: number; now?: number }): boolean {
-  if (buckets.size > 10_000) buckets.clear();
+  if (buckets.size >= MAX_BUCKETS && !buckets.has(key)) makeRoom(windowMs, now);
   const b = buckets.get(key);
   if (!b || now - b.start >= windowMs) {
+    buckets.delete(key);
     buckets.set(key, { start: now, count: 1 });
     return true;
   }

@@ -139,6 +139,16 @@ test("model findings are capped, prefixed and weighted, never free to move the s
   assert.ok(f.every((x) => x.code.startsWith("model-") && x.points === MODEL_FACTOR_WEIGHT));
 });
 
+test("a model finding never lowers a score: the builder wrote what the model read", () => {
+  const praise = [
+    { code: "clear-budget", effect: "lowers" as const, detail: "The listing gives a budget." },
+    { code: "strong-team", effect: "lowers" as const, detail: "The team is experienced." },
+  ];
+  assert.deepEqual(modelFactors(praise), []);
+  const mixed = modelFactors([...praise, { code: "vague-plan", effect: "raises", detail: "No timeline." }]);
+  assert.deepEqual(mixed.map((x) => [x.code, x.points]), [["model-vague-plan", MODEL_FACTOR_WEIGHT]]);
+});
+
 test("factors never exceed the schema's limit", () => {
   const r = scoreRisk({
     listing: listing({ description: "short", location: "", imageUrl: "" }),

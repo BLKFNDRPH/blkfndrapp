@@ -24,6 +24,9 @@ import { ownKycPath, precheckSubject, type PrecheckSubjectRow } from "@/lib/kyc/
 
 const BUCKET = "kyc-documents";
 
+/** Pre-checks one account's submissions get in an hour. */
+const PRECHECKS_PER_HOUR = 5;
+
 export function precheckEnabled(): boolean {
   return IS_PRACTICE_NETWORK || process.env.KYC_PRECHECK_MAINNET === "1";
 }
@@ -35,6 +38,15 @@ async function download(path: string): Promise<Picture> {
   if (error || !data) throw new Error(`Could not read ${path}: ${error?.message ?? "no file"}`);
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   return { mime: MIME_BY_EXT[ext] ?? data.type, bytes: new Uint8Array(await data.arrayBuffer()) };
+}
+
+/**
+ * A model step's error for the log. A reply that would not parse is named, not
+ * quoted: the parser's message repeats the reply's first characters, which can
+ * be a name off the document (week 2 audit, K-10).
+ */
+function logText(error: unknown): string {
+  return failure(error) === "model-reply-invalid" ? "the model's reply did not match the schema" : String(error).slice(0, 300);
 }
 
 /** Why a model step gave nothing, as a reason code. */
@@ -73,6 +85,18 @@ export async function runKycPrecheck(userId: string, attempt = 0): Promise<Prech
     if (!ownKycPath(userId, row.document_path, "document") || (row.selfie_path && !ownKycPath(userId, row.selfie_path, "selfie"))) {
       return { outcome: "skipped", reason: "the submission points at a file that is not its own" };
     }
+    // Each pre-check is two model calls on large pictures. A check resubmitted
+    // over and over gets a few an hour; past that the reviewer is told the
+    // advice is not of what is on file (week 2 audit, K-8).
+    if (attempt === 0) {
+      const { count, error: countError } = await admin
+        .from("kyc_prechecks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
+      if (countError) throw new Error(`Could not count recent pre-checks: ${countError.message}`);
+      if ((count ?? 0) >= PRECHECKS_PER_HOUR) return { outcome: "skipped", reason: "too many pre-checks for this account in the last hour" };
+    }
     // What this pre-check is of. Checked again before the result is stored.
     const subject = precheckSubject(row);
 
@@ -98,7 +122,7 @@ export async function runKycPrecheck(userId: string, attempt = 0): Promise<Prech
         if (read) ({ model, reading: document } = read);
       } catch (e) {
         documentUnable = failure(e);
-        console.warn(`[kyc-precheck] Document reading failed for ${row.id}:`, String(e).slice(0, 300));
+        console.warn(`[kyc-precheck] Document reading failed for ${row.id}:`, logText(e));
       }
     }
 
@@ -117,7 +141,7 @@ export async function runKycPrecheck(userId: string, attempt = 0): Promise<Prech
           }
         } catch (e) {
           selfieUnable = failure(e);
-          console.warn(`[kyc-precheck] Selfie comparison failed for ${row.id}:`, String(e).slice(0, 300));
+          console.warn(`[kyc-precheck] Selfie comparison failed for ${row.id}:`, logText(e));
         }
       }
     }
@@ -134,7 +158,22 @@ export async function runKycPrecheck(userId: string, attempt = 0): Promise<Prech
         .eq("id_fingerprint", fingerprint)
         .neq("user_id", userId);
       if (dupError) throw new Error(`Could not look for duplicates: ${dupError.message}`);
-      otherAccounts = new Set((others ?? []).map((o) => o.user_id)).size;
+      // Only accounts whose check is approved or under review count. A filing
+      // that was turned down proves nothing about whose ID it is: anyone who
+      // knows a number can type it into a junk check, and that must not mark
+      // the real holder as a duplicate for good (week 2 audit, K-6).
+      const ids = [...new Set((others ?? []).map((o) => o.user_id))];
+      if (ids.length === 0) {
+        otherAccounts = 0;
+      } else {
+        const { data: standing, error: standingError } = await admin
+          .from("kyc_requests")
+          .select("user_id")
+          .in("user_id", ids.slice(0, 200))
+          .in("status", ["approved", "pending"]);
+        if (standingError) throw new Error(`Could not look for duplicates: ${standingError.message}`);
+        otherAccounts = new Set((standing ?? []).map((s) => s.user_id)).size;
+      }
     }
 
     const result = buildPrecheck({

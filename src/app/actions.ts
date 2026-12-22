@@ -166,9 +166,11 @@ export async function updateKycRequestStatus(
   rejectionReason?: string,
   /** The reviewer's note, required when the decision goes against the AI pre-check. */
   note?: string,
+  /** updated_at of the check as the reviewer's screen read it. */
+  seen?: string,
 ): Promise<{ success: true } | { success: false; error: string }> {
   try {
-    await decideSubmission(submissionId, status, rejectionReason, { review: { note } });
+    await decideSubmission(submissionId, status, rejectionReason, { review: { note, seen } });
     return { success: true as const };
   } catch (error) {
     // Said in the reviewer's words; anything else stays a plain failure.
@@ -186,9 +188,10 @@ export async function updateKycRequestStatus(
 export async function attestKycAction(
   submissionId: string,
   note?: string,
+  seen?: string,
 ): Promise<{ success: true; address: string | null } | { success: false; error: string }> {
   try {
-    const { address } = await attestSubmission(submissionId, note);
+    const { address } = await attestSubmission(submissionId, note, seen);
     return { success: true as const, address };
   } catch (error) {
     return (

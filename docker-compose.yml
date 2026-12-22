@@ -226,6 +226,19 @@ services:
       - KYC_FINGERPRINT_SECRET=${KYC_FINGERPRINT_SECRET:-}
       - KYC_PRECHECK_MAINNET=${KYC_PRECHECK_MAINNET:-}
 
+      # ── Risk reports (RISK_ATTESTOR_SECRET is a SECRET) ──────────────────
+      # Each stored risk report's hash is anchored on the report-anchor
+      # registry. BLKFNDR_REPORT_ANCHOR_CONTRACT_ID is that registry's address
+      # (C…). RISK_ATTESTOR_SECRET is the secret seed of the attestor key on
+      # its roster: a key used for nothing else, holding only enough XLM for
+      # fees. Without both, reports are still written and shown, but say "Not
+      # anchored on Stellar yet" until a run with both set anchors them.
+      # RISK_MAX_REPORTS_PER_DAY caps how many reports are stored (and so
+      # anchored and paid for) in 24 hours; unset is 200.
+      - BLKFNDR_REPORT_ANCHOR_CONTRACT_ID=${BLKFNDR_REPORT_ANCHOR_CONTRACT_ID:-}
+      - RISK_ATTESTOR_SECRET=${RISK_ATTESTOR_SECRET:-}
+      - RISK_MAX_REPORTS_PER_DAY=${RISK_MAX_REPORTS_PER_DAY:-}
+
       # ── Email (optional) ─────────────────────────────────────────────────
       # Notifications are also emailed through Resend once a key is set. Set
       # it in the admin console (Settings → Resend API key), which keeps it in
@@ -382,6 +395,42 @@ services:
     labels:
       - "app.name=blkfndr3-settle-stalled"
       - "app.description=Reclaims abandoned funded vaults for contributors"
+
+  # Scores every publicly listed vault whose listing, builder record or terms
+  # changed since its latest risk report, and anchors any report not anchored
+  # yet. The indexer already starts a re-run when a listing changes; this is
+  # what retries one that failed (the model or the RPC was down), reaches a
+  # listing once it is approved, and anchors reports stored while the registry
+  # was out of reach. A run with nothing changed asks no model and sends no
+  # transaction. Hourly; the first run after a rules change rewrites every
+  # report, one model call each, so the timeout is long.
+  risk-run-cron:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    depends_on:
+      blkfndr-app:
+        condition: service_healthy
+    environment:
+      - INDEXER_SECRET=${INDEXER_SECRET:-}
+      - RISK_RUN_INTERVAL_SECONDS=${RISK_RUN_INTERVAL_SECONDS:-3600}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "risk-run-cron: polling every $${RISK_RUN_INTERVAL_SECONDS}s"
+        while true; do
+          curl --silent --show-error --fail --max-time 800 \
+            -X POST http://blkfndr-app:3000/api/risk-run \
+            -H "Authorization: Bearer $${INDEXER_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{}' \
+            || echo "risk-run-cron: run failed at $$(date -u +%FT%TZ)"
+          sleep "$${RISK_RUN_INTERVAL_SECONDS}"
+        done
+    networks:
+      - blkfndr-network
+    labels:
+      - "app.name=blkfndr3-risk-run"
+      - "app.description=Scores changed vaults and anchors their risk reports"
 
   # Keeps shared contract storage from expiring. Soroban archives any entry
   # whose rent lapses, and the next caller pays to restore it: the vault code

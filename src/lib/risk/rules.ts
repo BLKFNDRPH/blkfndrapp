@@ -18,7 +18,9 @@ import type { BuilderRecord } from "../builder-record.ts";
 import type { ListingInputV1, VaultTermsV1 } from "./inputs.ts";
 import type { RiskFactor } from "./report.ts";
 
-export const RULES_VERSION = 1;
+// 2 (22 Dec 2026, week 2 audit R-1): a model finding can raise the score but
+// no longer lower it, and the model is given the listing as quoted data.
+export const RULES_VERSION = 2;
 
 /** Where every vault starts before any factor moves it. */
 export const BASE_SCORE = 30;
@@ -219,9 +221,15 @@ export function listingFactors(listing: ListingInputV1): ScoredFactor[] {
 const CODE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * Keep the first MODEL_FACTOR_MAX well-formed findings, each worth a fixed
+ * Keep the first MODEL_FACTOR_MAX well-formed concerns, each worth a fixed
  * MODEL_FACTOR_WEIGHT. Codes are prefixed "model-" so they cannot collide with,
  * or pass for, a rule's factor.
+ *
+ * Only findings that raise the risk count. The model reads text the builder
+ * wrote, and a builder can write text that argues for itself, so nothing the
+ * model says can make a vault look safer than the rules found it (week 2
+ * audit, R-1). What lowers a score is on the record: the builder's history and
+ * the vault's terms.
  */
 export function modelFactors(findings: readonly ModelFinding[]): ScoredFactor[] {
   const out: ScoredFactor[] = [];
@@ -231,11 +239,9 @@ export function modelFactors(findings: readonly ModelFinding[]): ScoredFactor[] 
     const code = `model-${f.code}`.slice(0, 64).replace(/-+$/, "");
     const detail = f.detail.trim().slice(0, 280);
     if (!CODE.test(code) || !detail || seen.has(code)) continue;
-    if (f.effect !== "raises" && f.effect !== "lowers") continue;
+    if (f.effect !== "raises") continue;
     seen.add(code);
-    out.push(
-      factor("listing", code, f.effect === "raises" ? MODEL_FACTOR_WEIGHT : -MODEL_FACTOR_WEIGHT, detail),
-    );
+    out.push(factor("listing", code, MODEL_FACTOR_WEIGHT, detail));
   }
   return out;
 }

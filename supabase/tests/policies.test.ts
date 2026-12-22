@@ -459,3 +459,82 @@ describe("Week 2 audit K-9: no browser writes to the identity bucket", () => {
     assert.match(outcome, /row-level security/);
   });
 });
+
+describe("Week 2 hardening: a decision and its log entry are one step, and the log is append-only", () => {
+  const decide = (tx: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }, over: Record<string, unknown> = {}) => {
+    const a = {
+      reviewer: ALICE, status: "rejected", from: ["pending"], seen: null as string | null,
+      action: "rejected", recommendation: "needs-attention", agrees: true, note: "", ...over,
+    };
+    return tx.query(
+      `select * from public.kyc_decide_logged(
+         (select id from public.kyc_requests where user_id = $1), $2, 'Reviewer@Example.Test', $3, 'Blurry', $4, $5,
+         $6, null, $7, '{document-unreadable}', $8, $9)`,
+      [BOB, a.reviewer, a.status, a.from, a.seen, a.action, a.recommendation, a.agrees, a.note],
+    );
+  };
+  const logCount = async (tx: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }) =>
+    Number(((await tx.query(`select count(*)::int as n from public.kyc_review_log where applicant_id = $1`, [BOB])).rows[0] as { n: number }).n);
+
+  test("a decision writes the status and the log entry together", async () => {
+    await db.transaction(async (tx) => {
+      const res = await decide(tx);
+      assert.equal(res.rows.length, 1);
+      assert.equal((res.rows[0] as { applicant: string }).applicant, BOB);
+      const row = (await tx.query(`select status from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { status: string };
+      assert.equal(row.status, "rejected");
+      const log = (await tx.query(`select action, reviewer_email, ai_agrees, rejection_reason from public.kyc_review_log where applicant_id = $1`, [BOB])).rows;
+      assert.deepEqual(log, [{ action: "rejected", reviewer_email: "reviewer@example.test", ai_agrees: true, rejection_reason: "Blurry" }]);
+      await tx.rollback();
+    });
+  });
+
+  test("a log entry that cannot be written undoes the decision", async () => {
+    await db.transaction(async (tx) => {
+      await tx.exec("savepoint before_decision");
+      // Against the advice with no note: the log's own constraint refuses the entry.
+      await assert.rejects(decide(tx, { status: "approved", action: "approved", agrees: false, note: " " }), /kyc_review_log_note_when_overruled/);
+      await tx.exec("rollback to savepoint before_decision");
+      const row = (await tx.query(`select status from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { status: string };
+      assert.equal(row.status, "pending", "the check is still under review");
+      assert.equal(await logCount(tx), 0);
+      await tx.rollback();
+    });
+  });
+
+  test("nothing is decided or logged for the reviewer's own check, a decided check, or a changed one", async () => {
+    await db.transaction(async (tx) => {
+      assert.equal((await decide(tx, { reviewer: BOB })).rows.length, 0, "own check");
+      assert.equal((await decide(tx, { from: ["approved"] })).rows.length, 0, "not in a status this action acts on");
+      assert.equal((await decide(tx, { seen: "2001-01-01T00:00:00Z" })).rows.length, 0, "changed since the reviewer read it");
+      assert.equal(await logCount(tx), 0);
+      const seen = ((await tx.query(`select updated_at::text as t from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { t: string }).t;
+      assert.equal((await decide(tx, { seen })).rows.length, 1, "the version the reviewer read");
+      await tx.rollback();
+    });
+  });
+
+  test("no browser role can call it", async () => {
+    const call = `select * from public.kyc_decide_logged(gen_random_uuid(), gen_random_uuid(), '', 'approved', '', '{pending}', null, 'approved', null, null, '{}', null, '')`;
+    assertRefused(await as(db, "authenticated", bob, call), "an applicant deciding a check");
+    assertRefused(await as(db, "anon", null, call), "anon deciding a check");
+  });
+
+  test("a log entry cannot be edited or deleted, only unlinked", async () => {
+    await db.transaction(async (tx) => {
+      await decide(tx);
+      await tx.exec("savepoint s");
+      await assert.rejects(tx.query(`update public.kyc_review_log set note = 'rewritten' where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      await assert.rejects(tx.query(`update public.kyc_review_log set ai_agrees = null where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      await assert.rejects(tx.query(`delete from public.kyc_review_log where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      // Deleting the check unlinks the entry and keeps it.
+      await tx.query(`delete from public.kyc_requests where user_id = $1`, [BOB]);
+      const kept = (await tx.query(`select kyc_request_id, action from public.kyc_review_log where applicant_id = $1`, [BOB])).rows;
+      assert.deepEqual(kept, [{ kyc_request_id: null, action: "rejected" }]);
+      await tx.rollback();
+    });
+  });
+});

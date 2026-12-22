@@ -10,7 +10,6 @@ import {
   anchorUrl,
   findingSource,
   bandCopy,
-  inputLabel,
   isStale,
   orderedFactors,
   reportBytesUrl,
