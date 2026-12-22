@@ -16,6 +16,11 @@ export const LISTING_LIMITS = {
   tagline: 100,
   description: 2000,
   location: 160,
+  // Not typed in the form (a picker and an upload fill them), but a vault
+  // deployed without the form can put anything here, and category goes into
+  // the risk model's prompt (week 2 audit, R-6).
+  category: 60,
+  imageUrl: 2000,
   milestoneTitle: 80,
   milestoneDescription: 500,
 } as const;

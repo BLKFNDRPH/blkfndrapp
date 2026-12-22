@@ -23,6 +23,7 @@ Last reviewed 2026-10-07, after the deletion audit described [below](#audit-2026
 | Identity check under review: name, email, ID number, date of birth, address, document type and expiry, the document file and the selfie | `kyc_requests` and the private `kyc-documents` bucket | KYC reviewers, through the server. The applicant sees only the status, document type, dates, wallet and any rejection reason | Until a reviewer decides |
 | AI pre-check result: a status and reason codes per check (document, details match, selfie, duplicate), the model's name, and the time. No names, numbers, dates or pictures | `kyc_prechecks` | KYC reviewers, through the server | While the account exists |
 | ID fingerprint for the duplicate check: an HMAC of the document type and ID number under a server secret (`KYC_FINGERPRINT_SECRET`) | `kyc_prechecks.id_fingerprint` | The server only | While the account exists. Without the secret it can't be turned back into the number |
+| KYC review log: each decision on a check (approved, turned down, revoked, recorded on-chain), the reviewer and their email, the time, the AI pre-check's recommendation and reason codes then, whether the decision went with it, the reviewer's note and the reason given to the applicant. No identity details | `kyc_review_log` | KYC reviewers and owners, through the server | Kept as the audit record. When the account or check is deleted the entry stays, no longer linked to the applicant (decision of 2026-12-21) |
 | Identity check once decided: name, document type and expiry, fingerprint (`details_hash`), wallet, status, `verified_until` | `kyc_requests` | KYC reviewers. The applicant sees the status and dates | As the record of the check |
 | Identity attestation: wallet and fingerprint | Identity registry, on the public Stellar ledger | Everyone | Until revoked. Ledger history keeps the attestation event permanently |
 | Stakes, votes, payouts and refunds | Vault contracts, on the public ledger | Everyone | Permanently |
@@ -39,6 +40,8 @@ Last reviewed 2026-10-07, after the deletion audit described [below](#audit-2026
 The document goes to `POST /api/kyc-document` ([route](../src/app/api/kyc-document/route.ts)). The file is identified by its bytes (PNG, JPEG, WebP or PDF, up to 10 MB), held in memory, and stored in the private `kyc-documents` bucket under the applicant's own account id, which comes from the session. It is never written to the server's disk and never sent to IPFS. The submission must name a file under the caller's own prefix ([src/lib/data/kyc.ts](../src/lib/data/kyc.ts)).
 
 The selfie goes the same way, with `kind=selfie`: photos only, stored as `<account id>/selfie-<time>` and named in the check's `selfie_path`, an identity column no browser role can read.
+
+The table itself holds both paths to the names this route gives, under the applicant's own account id, so a check cannot point at another account's file. No browser role can write to the bucket directly.
 
 ### AI pre-check
 

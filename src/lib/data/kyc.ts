@@ -19,7 +19,10 @@ import { WALLETLESS_APPROVAL_DAYS, WALLETLESS_EXPIRED_REASON } from "@/lib/kyc/w
 import { SELF_REVIEW_AUDIT_ACTION, SELF_REVIEW_MESSAGE, isSelfReview } from "@/lib/kyc/self-review";
 import { ADDRESS_MAX, composeAddress, kycDetailProblems, kycServerToday, type KycRulesField } from "@/lib/kyc/rules";
 import { identityClient, simulate } from "@/lib/stellar-clients";
-import { latestPrecheck } from "@/lib/data/kyc-precheck";
+import { currentPrecheck } from "@/lib/data/kyc-precheck";
+import { PRECHECK_SUBJECT_COLUMNS, ownKycPath } from "@/lib/kyc/precheck-subject";
+import { reviewAdvice, reviewLogFields, writeReviewLog, type ReviewAdvice } from "@/lib/data/kyc-review-log";
+import { ALREADY_DECIDED_MESSAGE, CHANGED_MESSAGE, DECIDABLE_FROM, requireNote, type ReviewAction } from "@/lib/kyc/review-log";
 
 /**
  * KYC data access.
@@ -129,6 +132,9 @@ const IDENTITY_PANEL = "/admin?view=identity";
 
 const DOCUMENTS_BUCKET = "kyc-documents";
 
+/** The least time between two submissions of one check. */
+const RESUBMIT_COOLDOWN_MS = 60_000;
+
 /**
  * Delete the identity documents no submission needs any more.
  *
@@ -207,10 +213,10 @@ export async function submitOwnKyc(input: unknown) {
   // The upload route files a document under the uploader's own id. Whatever a
   // check points at is deleted once it is decided, so a check must never point
   // at a file under someone else's.
-  if (!parsed.documentPath.startsWith(`${caller.userId}/`)) {
+  if (!ownKycPath(caller.userId, parsed.documentPath, "document")) {
     throw new Error("That document wasn't uploaded from your account. Upload it again.");
   }
-  if (parsed.selfiePath && !parsed.selfiePath.startsWith(`${caller.userId}/selfie-`)) {
+  if (parsed.selfiePath && !ownKycPath(caller.userId, parsed.selfiePath, "selfie")) {
     throw new Error("That selfie wasn't taken from your account. Take it again.");
   }
 
@@ -242,6 +248,20 @@ export async function submitOwnKyc(input: unknown) {
     .maybeSingle();
 
   if (readError) throw new Error(`Could not save KYC submission: ${readError.message}`);
+
+  // One submission a minute. Each one emails every reviewer and starts a
+  // pre-check, and nothing a person does by hand needs more (week 2 audit,
+  // K-8). Read with the service role: the applicant has no grant on the time.
+  if (existing?.status === "pending") {
+    const { data: last } = await createAdminClient()
+      .from("kyc_requests")
+      .select("updated_at")
+      .eq("user_id", caller.userId)
+      .maybeSingle();
+    if (last && Date.now() - new Date(last.updated_at).getTime() < RESUBMIT_COOLDOWN_MS) {
+      throw new Error("You submitted a moment ago. Wait a minute, then submit again.");
+    }
+  }
 
   if (!existing) {
     if (parsed.stellarAddress) {
@@ -502,8 +522,14 @@ export async function getSubmissionForReview(submissionId: string) {
     .maybeSingle();
   const withAccount = { ...data, account_name: profile?.display_name ?? null };
 
-  // The AI pre-check's advice (item 2.2), of the documents now on file.
-  const withPrecheck = { ...withAccount, precheck: await latestPrecheck(data.id, data.updated_at) };
+  // The AI pre-check's advice (item 2.2), of the documents now on file. A
+  // failed read shows as no advice here; a decision reads it again and stops
+  // if that read fails.
+  const { precheck, changedSince } = await currentPrecheck(data.id, data).catch((err) => {
+    console.error("[kyc] Could not read the pre-check:", err instanceof Error ? err.message : err);
+    return { precheck: null, changedSince: false };
+  });
+  const withPrecheck = { ...withAccount, precheck, precheckChanged: changedSince };
 
   // A decided check's document and selfie have been deleted.
   if (!data.document_path) return { ...withPrecheck, documentUrl: null, selfieUrl: null };
@@ -541,6 +567,11 @@ async function refuseSelfReview(caller: AuthedCaller, submissionId: string, atte
   throw new AuthError(SELF_REVIEW_MESSAGE, 403);
 }
 
+/** A version stamp from the reviewer's screen, or null when none was sent. */
+function seenVersion(seen: unknown): string | null {
+  return typeof seen === "string" && seen.length > 0 && seen.length <= 64 ? seen : null;
+}
+
 export async function decideSubmission(
   submissionId: string,
   decision: "approved" | "rejected",
@@ -550,6 +581,18 @@ export async function decideSubmission(
     recorded?: boolean;
     /** What to tell the applicant, in place of the usual words for the decision. */
     notice?: { title: string; caption: string };
+    /**
+     * For the review log (item 3.1). action defaults to the decision; advice,
+     * when the caller has already read it, saves reading it again. note is the
+     * reviewer's, required when the decision goes against the AI's advice.
+     */
+    review?: {
+      action?: ReviewAction;
+      advice?: ReviewAdvice | null;
+      note?: unknown;
+      /** updated_at of the check as the reviewer's screen read it (audit K-4). */
+      seen?: unknown;
+    };
   } = {},
 ) {
   const caller = await requireKycReviewer();
@@ -560,25 +603,65 @@ export async function decideSubmission(
   const admin = createAdminClient();
   const reason = decision === "rejected" ? rejectionReason.slice(0, 500) : "";
 
+  // The AI's advice of the documents on file, read before they are deleted
+  // with the decision, and the note a decision against it needs, checked
+  // before anything is written. The reviewer's own check skips both: it is
+  // refused below, and that refusal is the one to show.
+  const action: ReviewAction =
+    options.review?.action ?? (decision === "rejected" ? "rejected" : recorded ? "approved" : "approved-awaiting-wallet");
+  let advice = options.review?.advice;
+  let note = "";
+  const { data: before, error: beforeError } = await admin
+    .from("kyc_requests")
+    .select(`user_id, status, updated_at, ${PRECHECK_SUBJECT_COLUMNS}`)
+    .eq("id", submissionId)
+    .maybeSingle();
+  if (beforeError) throw new Error(`Could not record KYC decision: ${beforeError.message}`);
+  if (before && !isSelfReview(caller.userId, before.user_id)) {
+    // A decision is made on a check under review, once. Deciding a decided
+    // check again was how the note below could be stepped around: turn it
+    // down, which agrees with "needs attention", then approve what is by then
+    // a check with no documents and so no advice (week 2 audit, K-2).
+    if (!DECIDABLE_FROM[action].includes(before.status)) throw new Error(ALREADY_DECIDED_MESSAGE);
+    // The reviewer decided what their screen showed. If the applicant has
+    // resubmitted since, that is not what is on file now (audit K-4).
+    const seen = seenVersion(options.review?.seen);
+    if (seen && seen !== before.updated_at) throw new Error(CHANGED_MESSAGE);
+    if (advice === undefined) advice = await reviewAdvice(submissionId, before);
+    note = requireNote(action, advice?.recommendation ?? null, options.review?.note);
+  }
+
   // Returning the row serves two purposes: it confirms the update actually hit
   // a submission, and it yields the applicant to notify without a second read.
   // The reviewer's own check is excluded in the same statement, so there is no
-  // window between checking whose it is and deciding it.
-  const { data, error } = await admin
-    .from("kyc_requests")
-    .update({ status: decision, rejection_reason: reason })
-    .eq("id", submissionId)
-    .neq("user_id", caller.userId)
-    .select("user_id, verified_until")
-    .maybeSingle();
+  // window between checking whose it is and deciding it. Nor between reading
+  // the check above and deciding it: a check resubmitted or decided in that
+  // moment no longer has that status and time, and is left alone.
+  //
+  // The decision and its review-log entry are written together by
+  // kyc_decide_logged (20261222120000): both, or neither (audit K-7).
+  const { data: decided, error } = await admin.rpc("kyc_decide_logged", {
+    p_request: submissionId,
+    p_reviewer: caller.userId,
+    p_reviewer_email: caller.email ?? "",
+    p_status: decision,
+    p_reason: reason,
+    p_from: DECIDABLE_FROM[action],
+    p_seen: before?.updated_at ?? null,
+    p_action: action,
+    ...reviewLogFields(action, advice ?? null, note),
+  });
+  const data = decided?.[0] ? { user_id: decided[0].applicant, verified_until: decided[0].approved_until } : null;
 
   if (error) throw new Error(`Could not record KYC decision: ${error.message}`);
   if (!data) {
-    // Nothing matched: either there is no such check, or it is the reviewer's own.
+    // Nothing matched: there is no such check, it is the reviewer's own, or it
+    // changed since it was read a moment ago.
     const { data: own } = await admin.from("kyc_requests").select("user_id").eq("id", submissionId).maybeSingle();
     if (own && isSelfReview(caller.userId, own.user_id)) {
       await refuseSelfReview(caller, submissionId, decision === "approved" ? "Approve" : "Turn down");
     }
+    if (own) throw new Error(CHANGED_MESSAGE);
     throw new Error("Could not record KYC decision: no such submission.");
   }
 
@@ -634,7 +717,7 @@ export async function decideSubmission(
  * The chain write comes before the database decision on purpose: a failed attest
  * must not leave a submission marked approved that the ledger never recorded.
  */
-export async function attestSubmission(submissionId: string) {
+export async function attestSubmission(submissionId: string, note?: unknown, seen?: unknown) {
   const caller = await requireKycReviewer();
   z.string().uuid().parse(submissionId);
 
@@ -658,7 +741,7 @@ export async function attestSubmission(submissionId: string) {
 
   const { data: sub, error } = await admin
     .from("kyc_requests")
-    .select("user_id, stellar_address, details_hash, status, verified_until, document_expires_on")
+    .select(`user_id, stellar_address, details_hash, status, verified_until, updated_at, ${PRECHECK_SUBJECT_COLUMNS}`)
     .eq("id", submissionId)
     .maybeSingle();
   if (error) throw new Error(`Could not read KYC submission: ${error.message}`);
@@ -666,6 +749,15 @@ export async function attestSubmission(submissionId: string) {
   // Before the chain write: decideSubmission would refuse too, but only after
   // the attestation had already gone on the record.
   if (isSelfReview(caller.userId, sub.user_id)) await refuseSelfReview(caller, submissionId, "Attest");
+  // Before the chain write: what is about to be attested must be what the
+  // reviewer's screen showed, not a resubmission that arrived since (audit K-4).
+  const seenAt = seenVersion(seen);
+  if (seenAt && seenAt !== sub.updated_at) throw new Error(CHANGED_MESSAGE);
+  // Approved on its documents and still without a wallet: there is nothing to
+  // record yet, and nothing new to tell the applicant or the review log.
+  if (sub.status === "approved" && !sub.stellar_address) {
+    throw new Error("This check is approved, but the applicant hasn't attached a wallet yet. It can be recorded on-chain once they do.");
+  }
   // A turned-down check's hash commits to the document that was refused. It
   // can be recorded only after the applicant resubmits and it is approved.
   if (sub.status === "rejected") {
@@ -676,6 +768,16 @@ export async function attestSubmission(submissionId: string) {
   if (sub.status === "approved" && renewalState(sub.verified_until) === "lapsed") {
     throw new Error("The ID behind this approval has expired. The applicant needs to verify again with a current one.");
   }
+
+  // For the review log: what this approval is, the AI's advice of the
+  // documents, and the note a decision against it needs. Checked here, before
+  // the chain write, so a missing note never leaves an attestation behind. An
+  // approval already given that is only now recorded on-chain is not a new
+  // decision on the documents, so it is not compared.
+  const action: ReviewAction =
+    sub.status === "approved" ? "recorded-on-chain" : sub.stellar_address ? "approved" : "approved-awaiting-wallet";
+  const advice = action === "recorded-on-chain" ? null : await reviewAdvice(submissionId, sub);
+  const review = { action, advice, note: requireNote(action, advice?.recommendation ?? null, note), seen: seenAt };
 
   // A renewal: a check under review that an earlier approval still stands for.
   const renewal = sub.status === "pending" && sub.verified_until !== null;
@@ -691,7 +793,7 @@ export async function attestSubmission(submissionId: string) {
   // but there is no address to attest yet. attachOwnKycWallet tells the
   // reviewers when there is, and this same call then records it.
   if (!sub.stellar_address) {
-    await decideSubmission(submissionId, "approved", "", { recorded: false });
+    await decideSubmission(submissionId, "approved", "", { recorded: false, review });
     return { address: null, attestor: me.managed_wallet };
   }
 
@@ -719,7 +821,7 @@ export async function attestSubmission(submissionId: string) {
       await signAttestation({ keyRef: email, subject: sub.stellar_address, kycHashHex: sub.details_hash });
     }
   }
-  await decideSubmission(submissionId, "approved", "", { notice });
+  await decideSubmission(submissionId, "approved", "", { notice, review });
 
   return { address: sub.stellar_address, attestor: me.managed_wallet };
 }
@@ -807,6 +909,9 @@ export async function revokeSubmissionAttestation(submissionId: string) {
     : null;
 
   if (sub.status === "pending") {
+    // No decision on the renewal under review, so decideSubmission is not
+    // called; the revoke still goes on the review log.
+    await writeReviewLog({ caller, kycRequestId: submissionId, applicantId: sub.user_id, action: "revoked", advice: null });
     await notify({
       userId: sub.user_id,
       title: lapsed?.title ?? "Your identity verification was withdrawn",
@@ -815,7 +920,7 @@ export async function revokeSubmissionAttestation(submissionId: string) {
       email: "account",
     });
   } else {
-    await decideSubmission(submissionId, "rejected", "", { notice: lapsed ?? undefined });
+    await decideSubmission(submissionId, "rejected", "", { notice: lapsed ?? undefined, review: { action: "revoked" } });
   }
 
   return { address: sub.stellar_address };

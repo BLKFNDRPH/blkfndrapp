@@ -211,8 +211,8 @@ function metadataFields(metadata: any) {
     title: clampText(metaText(metadata.title).trim(), LISTING_LIMITS.title) || undefined,
     tagline: clampText(metaText(metadata.tagline), LISTING_LIMITS.tagline),
     description: clampText(metaText(metadata.description), LISTING_LIMITS.description),
-    category: metaText(metadata.category) || "General",
-    imageUrl: metaText(metadata.imageUrl),
+    category: clampText(metaText(metadata.category), LISTING_LIMITS.category) || "General",
+    imageUrl: clampText(metaText(metadata.imageUrl), LISTING_LIMITS.imageUrl),
     location: clampText(metaText(metadata.location), LISTING_LIMITS.location),
   };
 }

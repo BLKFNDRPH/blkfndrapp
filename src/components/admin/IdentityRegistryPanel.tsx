@@ -43,6 +43,8 @@ import { formatDay, renewalState } from "@/lib/kyc/renewal";
 import { RecordCheckDialog, type RecordTarget } from "./RecordCheckDialog";
 import { CaseDocument } from "./CaseDocument";
 import { PrecheckSummary } from "./PrecheckSummary";
+import { CaseHistory, KycReviewLog } from "./KycReviewLog";
+import { REVIEW_NOTE_MAX, noteRequired } from "@/lib/kyc/review-log";
 import type { PrecheckResult } from "@/lib/kyc/precheck";
 
 const IDENTITY_ID = process.env.NEXT_PUBLIC_BLKFNDR_IDENTITY_CONTRACT_ID || "";
@@ -89,6 +91,9 @@ interface CaseDetail {
   selfieUrl?: string | null;
   /** The AI pre-check's advice (item 2.2), or null when none ran. */
   precheck?: (PrecheckResult & { createdAt: string }) | null;
+  precheckChanged?: boolean;
+  /** The check's version as read, sent back with a decision so a resubmission since is not decided unseen. */
+  updated_at?: string;
   /** When it was read, so a reopened case whose signed URL has expired is read again. */
   fetchedAt: number;
 }
@@ -128,6 +133,12 @@ export function IdentityRegistryPanel() {
   const [rejectionTarget, setRejectionTarget] = useState<string | null>(null);
   const [selectedRejectionReason, setSelectedRejectionReason] = useState<string>("Blurry/Low Quality");
   const [customReason, setCustomReason] = useState<string>("");
+
+  // The reviewer's note for the review log, per case. Required when the
+  // decision goes against the AI pre-check's advice; the server insists too.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const noteFor = (id: string) => notes[id] ?? "";
+  const adviceFor = (id: string) => details[id]?.precheck?.recommendation ?? null;
 
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -206,6 +217,16 @@ export function IdentityRegistryPanel() {
     };
   }, []);
 
+  /** Drop what was read of a case, so the next opening reads it again. */
+  const forgetCase = (id: string) => {
+    setDetails((prev) => {
+      const rest = { ...prev };
+      delete rest[id];
+      return rest;
+    });
+    setOpenCase((open) => (open === id ? null : open));
+  };
+
   /**
    * Open one case, pulling its identity data and a signed document URL.
    *
@@ -264,7 +285,9 @@ export function IdentityRegistryPanel() {
   const handleApproveRequest = async (req: QueueRow) => {
     setLoading(true);
     try {
-      const res = await attestKycAction(req.id);
+      const res = await attestKycAction(req.id, noteFor(req.id), details[req.id]?.updated_at);
+      // Whatever happened, what was read is out of date now: read it again next time.
+      forgetCase(req.id);
       if (res.success) {
         toast(
           res.address
@@ -294,7 +317,8 @@ export function IdentityRegistryPanel() {
   const handleRejectRequest = async (submissionId: string, reason: string) => {
     setLoading(true);
     try {
-      const res = await updateKycRequestStatus(submissionId, "rejected", reason);
+      const res = await updateKycRequestStatus(submissionId, "rejected", reason, noteFor(submissionId), details[submissionId]?.updated_at);
+      forgetCase(submissionId);
       if (!res.success) throw new Error(res.error);
       toast({
         title: "Request Rejected",
@@ -695,7 +719,36 @@ export function IdentityRegistryPanel() {
                   </div>
                 </div>
 
-                {isOpen && detail && <PrecheckSummary precheck={detail.precheck} />}
+                {isOpen && detail && <PrecheckSummary precheck={detail.precheck} changed={detail.precheckChanged} />}
+
+                {/* The reviewer's note for the review log (item 3.1). */}
+                {isOpen && detail && (() => {
+                  const needed = noteRequired("approved", adviceFor(req.id));
+                  return (
+                    <div className="space-y-1.5 border-t border-border/60 px-6 py-5 md:px-8">
+                      <label htmlFor={`note-${req.id}`} className="text-sm font-medium">
+                        Note for the review log
+                        <span className="ml-1 font-normal text-muted-foreground">
+                          {needed
+                            ? "· required to approve, because the AI marked this check for attention"
+                            : adviceFor(req.id) === "looks-fine"
+                              ? "· optional; required to turn it down, because the AI found nothing wrong"
+                              : "· optional"}
+                        </span>
+                      </label>
+                      <textarea
+                        id={`note-${req.id}`}
+                        value={noteFor(req.id)}
+                        maxLength={REVIEW_NOTE_MAX}
+                        onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                        placeholder="Why you decided as you did. Reviewers and owners read this; don't type ID numbers, names or dates."
+                        className="w-full min-h-[64px] resize-y rounded-lg border border-border bg-background p-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                  );
+                })()}
+
+                {isOpen && <CaseHistory kycRequestId={req.id} />}
 
                 {/* Footer Action Bar */}
                 <div className="flex items-center justify-between gap-4 px-6 md:px-8 py-5 bg-muted/15 border-t border-border/60 flex-wrap">
@@ -745,7 +798,12 @@ export function IdentityRegistryPanel() {
                     </Button>
                     <Button
                       onClick={() => handleApproveRequest(req)}
-                      disabled={loading || !canAttest || !detail}
+                      disabled={
+                        loading ||
+                        !canAttest ||
+                        !detail ||
+                        (noteRequired("approved", adviceFor(req.id)) && !noteFor(req.id).trim())
+                      }
                       title={
                         !canAttest
                           ? managedWallet
@@ -753,7 +811,9 @@ export function IdentityRegistryPanel() {
                             : "You are not a KYC attestor. Ask an owner to add you under Admins → KYC Attestors."
                           : !detail
                             ? "Open the case first to review it before approving."
-                            : undefined
+                            : noteRequired("approved", adviceFor(req.id)) && !noteFor(req.id).trim()
+                              ? "The AI marked this check for attention. Write a note on why you approve it first."
+                              : undefined
                       }
                       className="h-11 px-8 bg-accent hover:bg-accent/90 text-white text-sm font-semibold shadow-sm"
                     >
@@ -911,6 +971,9 @@ export function IdentityRegistryPanel() {
         )}
       </Card>
 
+      {/* ─── Review log (item 3.1) ─── */}
+      <KycReviewLog />
+
       <RecordCheckDialog target={recordTarget} onClose={() => setRecordTarget(null)} />
 
       {/* Lightbox Dialog */}
@@ -1045,6 +1108,27 @@ export function IdentityRegistryPanel() {
                 />
               </div>
             )}
+
+            {/* The reviewer's note for the review log, never shown to the
+                applicant. Shared with the note box on the open case. */}
+            {rejectionTarget && (
+              <div className="space-y-1.5 border-t pt-3">
+                <label htmlFor="reject-note" className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
+                  Note for the review log{" "}
+                  {noteRequired("rejected", adviceFor(rejectionTarget))
+                    ? "(required: the AI found nothing wrong)"
+                    : "(optional, not shown to the applicant)"}
+                </label>
+                <textarea
+                  id="reject-note"
+                  value={noteFor(rejectionTarget)}
+                  maxLength={REVIEW_NOTE_MAX}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [rejectionTarget]: e.target.value }))}
+                  placeholder="Why you are turning it down. Don't type ID numbers, names or dates."
+                  className="w-full min-h-[64px] p-2.5 text-xs rounded-lg border border-border focus:ring-1 focus:ring-primary focus:outline-none bg-background resize-none"
+                />
+              </div>
+            )}
           </div>
 
           <DialogFooter className="flex gap-2 sm:justify-end">
@@ -1070,7 +1154,11 @@ export function IdentityRegistryPanel() {
                   handleRejectRequest(rejectionTarget, finalReason || "Other");
                 }
               }}
-              disabled={loading || (selectedRejectionReason === "Other" && !customReason.trim())}
+              disabled={
+                loading ||
+                (selectedRejectionReason === "Other" && !customReason.trim()) ||
+                (!!rejectionTarget && noteRequired("rejected", adviceFor(rejectionTarget)) && !noteFor(rejectionTarget).trim())
+              }
               className="text-xs"
             >
               {loading && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}

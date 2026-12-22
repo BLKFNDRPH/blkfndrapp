@@ -44,7 +44,7 @@ insert into auth.users (id, email, email_confirmed_at) values
 insert into public.kyc_requests
   (user_id, stellar_address, full_name, email, details_hash, document_path, document_type, consent_given)
 values
-  ('${BOB}', 'GBOBTESTADDRESS', 'Bob Example', 'bob@example.test', 'hash', 'bob/id.png', 'passport', true);
+  ('${BOB}', 'GBOBTESTADDRESS', 'Bob Example', 'bob@example.test', 'hash', '${BOB}/document-1.png', 'passport', true);
 
 insert into public.feature_requests (id, title, submitted_by, status) values
   ('${OPEN_REQUEST}', 'An open request', '${ALICE}', 'open'),
@@ -295,7 +295,25 @@ describe("2.2: the KYC pre-check's selfie and results stay server-side", () => {
       await tx.query(`update public.profiles set stellar_public_key = 'GBOBTESTADDRESS' where id = $1`, [BOB]);
       await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "authenticated", ...bob })]);
       await tx.exec("set local role authenticated");
-      const res = await tx.query(`update public.kyc_requests set selfie_path = 'bob/selfie-1.jpg' where user_id = $1`, [BOB]);
+      const res = await tx.query(`update public.kyc_requests set selfie_path = $2 where user_id = $1`, [BOB, `${BOB}/selfie-1.jpg`]);
+      assert.equal(res.affectedRows, 1);
+      await tx.rollback();
+    });
+  });
+
+  test("a first check is filed with its selfie, as submitOwnKyc inserts it", async () => {
+    // The insert grant is per column (20261015141432). Without selfie_path in
+    // it, every first submission was refused once the form sent a selfie.
+    await db.transaction(async (tx) => {
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "authenticated", ...alice })]);
+      await tx.exec("set local role authenticated");
+      const res = await tx.query(
+        `insert into public.kyc_requests
+           (user_id, stellar_address, full_name, email, document_type, document_path, selfie_path,
+            id_number, date_of_birth, document_expires_on, residential_address, details_hash, consent_given, status)
+         values ($1, null, 'Alice Example', 'alice@example.test', 'passport', $2, $3,
+            'P1234567', '1990-01-01', '2031-01-01', '1 Example St', 'hash-a', true, 'pending')`,
+        [ALICE, `${ALICE}/document-1.png`, `${ALICE}/selfie-1.jpg`]);
       assert.equal(res.affectedRows, 1);
       await tx.rollback();
     });
@@ -337,6 +355,185 @@ describe("2.2: the KYC pre-check's selfie and results stay server-side", () => {
       assert.deepEqual(row.rows[0], { selfie_path: null, document_path: null });
       const decided = await tx.query<{ paths: string[] }>(`select public.kyc_documents_to_delete($1) as paths`, [BOB]);
       assert.equal(decided.rows[0].paths.length, 3);
+      await tx.rollback();
+    });
+  });
+});
+
+describe("3.1: the KYC review log is server-only, append-only and outlives the check", () => {
+  test("no browser role reads or writes the review log", async () => {
+    assertRefused(await as(db, "authenticated", bob, `select * from public.kyc_review_log`), "an applicant reading the review log");
+    assertRefused(await as(db, "anon", null, `select * from public.kyc_review_log`), "anon reading the review log");
+    assertRefused(
+      await as(db, "authenticated", bob,
+        `insert into public.kyc_review_log (applicant_id, action, ai_agrees, note) values ($1, 'approved', true, '')`, [BOB]),
+      "an applicant writing a review log entry",
+    );
+  });
+
+  test("an entry that overrules the AI needs a note", async () => {
+    await db.transaction(async (tx) => {
+      const ok = await tx.query(
+        `insert into public.kyc_review_log (applicant_id, action, ai_recommendation, ai_agrees, note)
+         values ($1, 'approved', 'needs-attention', false, 'Checked the original; the glare hid the date.')`, [BOB]);
+      assert.equal(ok.affectedRows, 1);
+      await assert.rejects(
+        tx.query(
+          `insert into public.kyc_review_log (applicant_id, action, ai_recommendation, ai_agrees, note)
+           values ($1, 'rejected', 'looks-fine', false, '   ')`, [BOB]),
+        /kyc_review_log_note_when_overruled/,
+      );
+      await tx.rollback();
+    });
+  });
+
+  test("deleting the check keeps the entry and unlinks it", async () => {
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `insert into public.kyc_review_log (kyc_request_id, applicant_id, action, ai_agrees)
+         select id, user_id, 'rejected', null from public.kyc_requests where user_id = $1`, [BOB]);
+      await tx.query(`delete from public.kyc_requests where user_id = $1`, [BOB]);
+      const rows = await tx.query<{ kyc_request_id: string | null; action: string }>(
+        `select kyc_request_id, action from public.kyc_review_log where applicant_id = $1`, [BOB]);
+      assert.deepEqual(rows.rows, [{ kyc_request_id: null, action: "rejected" }]);
+      await tx.rollback();
+    });
+  });
+});
+
+describe("Week 2 audit K-5: a check points only at the applicant's own uploads", () => {
+  // As the applicant, straight through the API: the server action's own check
+  // is not in the way here, so the table has to refuse these itself.
+  const setPath = (column: "document_path" | "selfie_path", path: string) =>
+    db.transaction(async (tx) => {
+      await tx.query(`update public.profiles set stellar_public_key = 'GBOBTESTADDRESS' where id = $1`, [BOB]);
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "authenticated", ...bob })]);
+      await tx.exec("set local role authenticated");
+      try {
+        const res = await tx.query(`update public.kyc_requests set ${column} = $2 where user_id = $1`, [BOB, path]);
+        return { ok: true as const, affected: res.affectedRows };
+      } catch (e) {
+        return { ok: false as const, message: String(e) };
+      } finally {
+        await tx.rollback();
+      }
+    });
+
+  test("their own upload names are accepted", async () => {
+    assert.deepEqual(await setPath("document_path", `${BOB}/document-1766400000000.pdf`), { ok: true, affected: 1 });
+    assert.deepEqual(await setPath("selfie_path", `${BOB}/selfie-1766400000000.webp`), { ok: true, affected: 1 });
+  });
+
+  for (const [what, column, path] of [
+    ["another account's document", "document_path", `${ALICE}/document-1.png`],
+    ["another account's selfie", "selfie_path", `${ALICE}/selfie-1.jpg`],
+    ["a path that climbs out of their folder", "document_path", `${BOB}/../${ALICE}/document-1.png`],
+    ["a selfie path that climbs out", "selfie_path", `${BOB}/selfie-/../../${ALICE}/selfie-1.jpg`],
+    ["a document passed off as the selfie", "selfie_path", `${BOB}/document-1.png`],
+    ["a PDF as the selfie", "selfie_path", `${BOB}/selfie-1.pdf`],
+    ["a name the upload route never gives", "document_path", `${BOB}/id.png`],
+  ] as const) {
+    test(`${what} is refused`, async () => {
+      const o = await setPath(column, path);
+      assert.equal(o.ok, false, `${path} should be refused`);
+      assert.match((o as { message: string }).message, /kyc_requests_(document|selfie)_path_own/);
+    });
+  }
+});
+
+describe("Week 2 audit K-9: no browser writes to the identity bucket", () => {
+  test("an applicant cannot upload under their own folder past the upload route", async () => {
+    const outcome = await db.transaction(async (tx) => {
+      await tx.exec(`insert into storage.buckets (id, name) values ('kyc-documents', 'kyc-documents') on conflict do nothing`);
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "authenticated", ...bob })]);
+      await tx.exec("set local role authenticated");
+      try {
+        await tx.query(`insert into storage.objects (bucket_id, name) values ('kyc-documents', $1)`, [`${BOB}/document-1.png`]);
+        return "inserted";
+      } catch (e) {
+        return String(e);
+      } finally {
+        await tx.rollback();
+      }
+    });
+    assert.match(outcome, /row-level security/);
+  });
+});
+
+describe("Week 2 hardening: a decision and its log entry are one step, and the log is append-only", () => {
+  const decide = (tx: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }, over: Record<string, unknown> = {}) => {
+    const a = {
+      reviewer: ALICE, status: "rejected", from: ["pending"], seen: null as string | null,
+      action: "rejected", recommendation: "needs-attention", agrees: true, note: "", ...over,
+    };
+    return tx.query(
+      `select * from public.kyc_decide_logged(
+         (select id from public.kyc_requests where user_id = $1), $2, 'Reviewer@Example.Test', $3, 'Blurry', $4, $5,
+         $6, null, $7, '{document-unreadable}', $8, $9)`,
+      [BOB, a.reviewer, a.status, a.from, a.seen, a.action, a.recommendation, a.agrees, a.note],
+    );
+  };
+  const logCount = async (tx: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }) =>
+    Number(((await tx.query(`select count(*)::int as n from public.kyc_review_log where applicant_id = $1`, [BOB])).rows[0] as { n: number }).n);
+
+  test("a decision writes the status and the log entry together", async () => {
+    await db.transaction(async (tx) => {
+      const res = await decide(tx);
+      assert.equal(res.rows.length, 1);
+      assert.equal((res.rows[0] as { applicant: string }).applicant, BOB);
+      const row = (await tx.query(`select status from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { status: string };
+      assert.equal(row.status, "rejected");
+      const log = (await tx.query(`select action, reviewer_email, ai_agrees, rejection_reason from public.kyc_review_log where applicant_id = $1`, [BOB])).rows;
+      assert.deepEqual(log, [{ action: "rejected", reviewer_email: "reviewer@example.test", ai_agrees: true, rejection_reason: "Blurry" }]);
+      await tx.rollback();
+    });
+  });
+
+  test("a log entry that cannot be written undoes the decision", async () => {
+    await db.transaction(async (tx) => {
+      await tx.exec("savepoint before_decision");
+      // Against the advice with no note: the log's own constraint refuses the entry.
+      await assert.rejects(decide(tx, { status: "approved", action: "approved", agrees: false, note: " " }), /kyc_review_log_note_when_overruled/);
+      await tx.exec("rollback to savepoint before_decision");
+      const row = (await tx.query(`select status from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { status: string };
+      assert.equal(row.status, "pending", "the check is still under review");
+      assert.equal(await logCount(tx), 0);
+      await tx.rollback();
+    });
+  });
+
+  test("nothing is decided or logged for the reviewer's own check, a decided check, or a changed one", async () => {
+    await db.transaction(async (tx) => {
+      assert.equal((await decide(tx, { reviewer: BOB })).rows.length, 0, "own check");
+      assert.equal((await decide(tx, { from: ["approved"] })).rows.length, 0, "not in a status this action acts on");
+      assert.equal((await decide(tx, { seen: "2001-01-01T00:00:00Z" })).rows.length, 0, "changed since the reviewer read it");
+      assert.equal(await logCount(tx), 0);
+      const seen = ((await tx.query(`select updated_at::text as t from public.kyc_requests where user_id = $1`, [BOB])).rows[0] as { t: string }).t;
+      assert.equal((await decide(tx, { seen })).rows.length, 1, "the version the reviewer read");
+      await tx.rollback();
+    });
+  });
+
+  test("no browser role can call it", async () => {
+    const call = `select * from public.kyc_decide_logged(gen_random_uuid(), gen_random_uuid(), '', 'approved', '', '{pending}', null, 'approved', null, null, '{}', null, '')`;
+    assertRefused(await as(db, "authenticated", bob, call), "an applicant deciding a check");
+    assertRefused(await as(db, "anon", null, call), "anon deciding a check");
+  });
+
+  test("a log entry cannot be edited or deleted, only unlinked", async () => {
+    await db.transaction(async (tx) => {
+      await decide(tx);
+      await tx.exec("savepoint s");
+      await assert.rejects(tx.query(`update public.kyc_review_log set note = 'rewritten' where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      await assert.rejects(tx.query(`update public.kyc_review_log set ai_agrees = null where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      await assert.rejects(tx.query(`delete from public.kyc_review_log where applicant_id = $1`, [BOB]), /append-only/);
+      await tx.exec("rollback to savepoint s");
+      // Deleting the check unlinks the entry and keeps it.
+      await tx.query(`delete from public.kyc_requests where user_id = $1`, [BOB]);
+      const kept = (await tx.query(`select kyc_request_id, action from public.kyc_review_log where applicant_id = $1`, [BOB])).rows;
+      assert.deepEqual(kept, [{ kyc_request_id: null, action: "rejected" }]);
       await tx.rollback();
     });
   });

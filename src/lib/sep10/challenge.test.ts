@@ -164,3 +164,29 @@ test("existing account whose master key was removed: the master key alone is not
   const ok = await verifyChallenge(cfg, sign(challenge, newSigner), load);
   assert.equal(ok.account, user.publicKey());
 });
+
+test("audit R-4: with a medium threshold of 0, a weight-0 signer still cannot sign in", async () => {
+  const user = Keypair.random();
+  const real = Keypair.random();
+  const load: LoadAccount = async () => ({
+    thresholds: { med_threshold: 0 },
+    signers: [
+      { key: user.publicKey(), weight: 0, type: "ed25519_public_key" },
+      { key: real.publicKey(), weight: 1, type: "ed25519_public_key" },
+    ],
+  });
+  const challenge = buildChallenge(cfg, user.publicKey());
+  await assert.rejects(verifyChallenge(cfg, sign(challenge, user), load), Sep10Error);
+  const ok = await verifyChallenge(cfg, sign(challenge, real), load);
+  assert.equal(ok.account, user.publicKey());
+});
+
+test("audit R-4: an account with no weighted signer cannot sign in at all", async () => {
+  const user = Keypair.random();
+  const load: LoadAccount = async () => ({
+    thresholds: { med_threshold: 0 },
+    signers: [{ key: user.publicKey(), weight: 0, type: "ed25519_public_key" }],
+  });
+  const challenge = buildChallenge(cfg, user.publicKey());
+  await rejects(verifyChallenge(cfg, sign(challenge, user), load), "threshold_not_met");
+});
