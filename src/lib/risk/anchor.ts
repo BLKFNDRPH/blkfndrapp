@@ -13,6 +13,8 @@ import {
 } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, SOROBAN_RPC_URL } from "@/lib/stellar-clients";
 import { RISK_REPORT_SCHEMA_VERSION } from "@/lib/risk/report";
+import { priceTransaction } from "@/lib/fee-quote";
+import { DEFAULT_MAX_ANCHOR_FEE_XLM, FeeOverLimitError, MAX_TRANSACTION_FEE, feeLimitStroops } from "@/lib/fee-limit";
 
 /**
  * Write a report's hash to the report-anchor registry
@@ -25,6 +27,12 @@ import { RISK_REPORT_SCHEMA_VERSION } from "@/lib/risk/report";
  * Called without a generated binding: the call is one method with four plain
  * arguments, and the contract's own checks (roster, hash already anchored)
  * are the real gate.
+ *
+ * An anchor whose fee is over RISK_MAX_ANCHOR_FEE_XLM is not signed: storage
+ * rent moves with the network's load (src/lib/fee-limit.ts). The limit assumes
+ * the TTL keeper holds the registry above 30 days. When it does not, the
+ * registry's own top-up lands on whoever anchors next, and costs more than the
+ * limit even at the cheapest rent.
  */
 
 // Only the server uses this address. BLKFNDR_REPORT_ANCHOR_CONTRACT_ID is read
@@ -97,7 +105,11 @@ export async function anchorReport(vault: string, reportHash: string): Promise<A
 
   // Simulation runs the contract's checks; a hash already anchored or a key
   // off the roster fails here, before anything is sent.
-  const prepared = await server.prepareTransaction(built);
+  const { fee, build } = await priceTransaction(server, built);
+  const set = feeLimitStroops(process.env.RISK_MAX_ANCHOR_FEE_XLM, DEFAULT_MAX_ANCHOR_FEE_XLM);
+  const limit = set < MAX_TRANSACTION_FEE ? set : MAX_TRANSACTION_FEE;
+  if (fee > limit) throw new FeeOverLimitError("An anchor", fee, limit);
+  const prepared = build();
   prepared.sign(kp);
   const sent = await server.sendTransaction(prepared);
   if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {

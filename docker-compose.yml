@@ -185,6 +185,9 @@ services:
       # SetOpsFunding vote, and every vault call is gated by the vault — so it
       # only needs XLM for gas. Unset means those endpoints skip.
       - OPS_FUNDING_SUBMITTER_SECRET=${OPS_FUNDING_SUBMITTER_SECRET:-}
+      # Most XLM one storage keep-alive run may spend; unset is 50. Storage rent
+      # moves with the network's load, so entries over it wait for a later run.
+      - KEEP_ALIVE_MAX_FEE_XLM=${KEEP_ALIVE_MAX_FEE_XLM:-}
       # Fee sponsorship (/api/sponsor) on the same key: off unless
       # SPONSOR_ENABLED=true. Caps are D3 placeholders; see .env.example.
       - SPONSOR_ENABLED=${SPONSOR_ENABLED:-}
@@ -235,9 +238,12 @@ services:
       # anchored on Stellar yet" until a run with both set anchors them.
       # RISK_MAX_REPORTS_PER_DAY caps how many reports are stored (and so
       # anchored and paid for) in 24 hours; unset is 200.
+      # RISK_MAX_ANCHOR_FEE_XLM is the most XLM one anchor may cost; unset is 1.
+      # Over it, reports stay unanchored until a later run finds a lower price.
       - BLKFNDR_REPORT_ANCHOR_CONTRACT_ID=${BLKFNDR_REPORT_ANCHOR_CONTRACT_ID:-}
       - RISK_ATTESTOR_SECRET=${RISK_ATTESTOR_SECRET:-}
       - RISK_MAX_REPORTS_PER_DAY=${RISK_MAX_REPORTS_PER_DAY:-}
+      - RISK_MAX_ANCHOR_FEE_XLM=${RISK_MAX_ANCHOR_FEE_XLM:-}
 
       # ── Email (optional) ─────────────────────────────────────────────────
       # Notifications are also emailed through Resend once a key is set. Set
@@ -436,9 +442,10 @@ services:
   # whose rent lapses, and the next caller pays to restore it: the vault code
   # lapsed once and every launch then carried ~60 XLM of restore-and-extend in
   # its own fee. This restores anything archived and tops up any shared
-  # instance or code entry with under 21 days left to 60, paid by the same
+  # instance or code entry with under 40 days left to 60, paid by the same
   # OPS_FUNDING_SUBMITTER_SECRET gas payer; without it the endpoint skips.
-  # Daily is plenty -- a run with nothing due sends nothing.
+  # Daily is plenty -- a run with nothing due sends nothing, and none spends
+  # more than KEEP_ALIVE_MAX_FEE_XLM (set on the app).
   keep-alive-cron:
     image: curlimages/curl:8.11.1
     restart: unless-stopped

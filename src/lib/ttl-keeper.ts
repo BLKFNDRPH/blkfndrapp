@@ -6,6 +6,7 @@ import {
   Keypair,
   Operation,
   SorobanDataBuilder,
+  type Transaction,
   TransactionBuilder,
   rpc,
   xdr,
@@ -25,6 +26,15 @@ import { instanceKey, vaultWasmHashFromFactory } from "@/lib/factory-vault-hash"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CURRENCIES, tokenAddressFor, type Currency } from "@/lib/currencies";
 import { isOpenForFunding, vaultEntries, type VaultEntry } from "@/lib/vault-keep-alive";
+import { REPORT_ANCHOR_ID } from "@/lib/risk/anchor";
+import { priceTransaction } from "@/lib/fee-quote";
+import {
+  DEFAULT_KEEP_ALIVE_MAX_FEE_XLM,
+  feeLimitStroops,
+  formatXlm,
+  spendWithin,
+  type Quote,
+} from "@/lib/fee-limit";
 
 /**
  * Keeps the platform's shared contract storage alive.
@@ -73,6 +83,14 @@ import { isOpenForFunding, vaultEntries, type VaultEntry } from "@/lib/vault-kee
  * next staker pays to restore it (src/lib/vault-keep-alive.ts). Once a vault
  * stops raising it is left to its own calls again, and each staker's own
  * balance is always theirs.
+ *
+ * The report-anchor registry is on the list for the same reason as the
+ * factory: left under 30 days, its top-up lands on the next report anchored
+ * and puts that anchor over its fee limit.
+ *
+ * One run spends at most KEEP_ALIVE_MAX_FEE_XLM. Rent moves with the network's
+ * load (src/lib/fee-limit.ts), so what does not fit is left as it is, named in
+ * the result, and tried again the next day.
  */
 
 const LEDGERS_PER_DAY = 17_280; // 5-second ledgers
@@ -115,6 +133,10 @@ export interface KeepAliveResult {
   extended: number;
   /** Fees charged -- or, in a dry run, the simulated cost -- in XLM. */
   feeXlm: number;
+  /** Most this run may spend, in XLM. */
+  limitXlm: number;
+  /** Entries left alone because their fee did not fit in the limit. */
+  overLimit: { label: string; op: "restore" | "extend"; feeXlm: number }[];
 }
 
 interface Tracked {
@@ -136,6 +158,7 @@ async function sharedContracts(): Promise<Array<[string, string]>> {
     ["attestation registry", ATTESTATION_ID],
     ["admin roster", ADMIN_ID],
     ["operations vault", OPERATIONS_ID],
+    ["report-anchor registry", REPORT_ANCHOR_ID],
   ];
   // Read rather than configured, like everywhere else the treasury is named:
   // the factory's fee wallet is the one that matters.
@@ -382,18 +405,28 @@ function buildTx(
 }
 
 /**
- * Simulate, sign, send and wait. Returns the fee actually charged, in stroops
+ * Simulate one batch and price it. Nothing is signed until `send` is called,
+ * which signs, sends, waits, and returns the fee actually charged, in stroops
  * -- less than the fee bid, since Soroban refunds what the transaction did not
  * use.
  */
-async function submit(
+async function quote(
   server: rpc.Server,
   keypair: Keypair,
   op: "restore" | "extend",
   keys: xdr.LedgerKey[],
-): Promise<number> {
+): Promise<Quote> {
   const account = await server.getAccount(keypair.publicKey());
-  const prepared = await server.prepareTransaction(buildTx(account, op, keys));
+  const { fee, build } = await priceTransaction(server, buildTx(account, op, keys));
+  return { fee, send: () => submit(server, keypair, op, build()) };
+}
+
+async function submit(
+  server: rpc.Server,
+  keypair: Keypair,
+  op: "restore" | "extend",
+  prepared: Transaction,
+): Promise<bigint> {
   prepared.sign(keypair);
   const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR") {
@@ -403,8 +436,7 @@ async function submit(
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`${op} ${sent.hash} ended ${final.status}`);
   }
-  const charged = Number(final.resultXdr.feeCharged().toString());
-  return Number.isFinite(charged) ? charged : Number(prepared.fee);
+  return BigInt(final.resultXdr.feeCharged().toString());
 }
 
 /** The simulated cost of one batch, in stroops, without sending anything. */
@@ -433,12 +465,14 @@ export async function runKeepAlive(
   const submitterSecret = process.env.OPS_FUNDING_SUBMITTER_SECRET;
   const keypair = submitterSecret ? Keypair.fromSecret(submitterSecret) : null;
   const source = options.sourcePublicKey ?? keypair?.publicKey();
+  const limit = feeLimitStroops(process.env.KEEP_ALIVE_MAX_FEE_XLM, DEFAULT_KEEP_ALIVE_MAX_FEE_XLM);
+  const none = { restored: 0, extended: 0, feeXlm: 0, limitXlm: Number(limit) / 10_000_000, overLimit: [] };
 
   if (!FACTORY_ID) {
-    return { status: "skipped", detail: "NEXT_PUBLIC_BLKFNDR_FACTORY_CONTRACT_ID is not set.", entries: [], restored: 0, extended: 0, feeXlm: 0 };
+    return { status: "skipped", detail: "NEXT_PUBLIC_BLKFNDR_FACTORY_CONTRACT_ID is not set.", entries: [], ...none };
   }
   if (!options.dryRun && !keypair) {
-    return { status: "skipped", detail: "OPS_FUNDING_SUBMITTER_SECRET is not set.", entries: [], restored: 0, extended: 0, feeXlm: 0 };
+    return { status: "skipped", detail: "OPS_FUNDING_SUBMITTER_SECRET is not set.", entries: [], ...none };
   }
 
   const server = new rpc.Server(SOROBAN_RPC_URL);
@@ -459,12 +493,12 @@ export async function runKeepAlive(
   const due = tracked.filter((t) => stateOf(t, latest) !== "live");
 
   if (due.length === 0) {
-    return { status: options.dryRun ? "dry-run" : "skipped", detail: `All ${tracked.length} shared entries have at least ${days(THRESHOLD_LEDGERS)} days left.`, entries, restored: 0, extended: 0, feeXlm: 0 };
+    return { status: options.dryRun ? "dry-run" : "skipped", detail: `All ${tracked.length} shared entries have at least ${days(THRESHOLD_LEDGERS)} days left.`, entries, ...none };
   }
 
   if (options.dryRun) {
     if (!source) {
-      return { status: "dry-run", detail: `${due.length} of ${tracked.length} entries are due (${archived.length} archived). No source account to estimate the cost from.`, entries, restored: 0, extended: 0, feeXlm: 0 };
+      return { status: "dry-run", detail: `${due.length} of ${tracked.length} entries are due (${archived.length} archived). No source account to estimate the cost from.`, entries, ...none };
     }
     let stroops = 0;
     for (const batch of batches(archived)) stroops += await estimate(server, source, "restore", batch.map((t) => t.key));
@@ -476,28 +510,41 @@ export async function runKeepAlive(
     }
     return {
       status: "dry-run",
-      detail: `${due.length} of ${tracked.length} entries are due (${archived.length} archived). Estimate excludes extending the restored entries.`,
+      detail: `${due.length} of ${tracked.length} entries are due (${archived.length} archived). Estimate excludes extending the restored entries. A run may spend ${formatXlm(limit)} XLM.`,
       entries,
-      restored: 0,
-      extended: 0,
+      ...none,
       feeXlm: stroops / 10_000_000,
     };
   }
 
-  let stroops = 0;
-  for (const batch of batches(archived)) {
-    stroops += await submit(server, keypair!, "restore", batch.map((t) => t.key));
-  }
-  for (const batch of batches(due)) {
-    stroops += await submit(server, keypair!, "extend", batch.map((t) => t.key));
-  }
+  const restore = await spendWithin(batches(archived), limit, (batch) =>
+    quote(server, keypair!, "restore", batch.map((t) => t.key)),
+  );
+  // An entry still archived cannot be extended.
+  const left = new Set(restore.overLimit.map((o) => o.item));
+  const extend = await spendWithin(batches(due.filter((t) => !left.has(t))), limit - restore.spent, (batch) =>
+    quote(server, keypair!, "extend", batch.map((t) => t.key)),
+  );
 
+  const overLimit = [
+    ...restore.overLimit.map((o) => ({ label: o.item.label, op: "restore" as const, feeXlm: Number(o.fee) / 10_000_000 })),
+    ...extend.overLimit.map((o) => ({ label: o.item.label, op: "extend" as const, feeXlm: Number(o.fee) / 10_000_000 })),
+  ];
+  if (overLimit.length > 0) {
+    console.warn(`[keep-alive] ${overLimit.length} entries left: their fees do not fit in the ${formatXlm(limit)} XLM limit`, overLimit);
+  }
   return {
     status: "done",
-    detail: `Restored ${archived.length} and extended ${due.length} of ${tracked.length} shared entries to ${days(TARGET_LEDGERS)} days.`,
+    detail:
+      `Restored ${restore.done.length} and extended ${extend.done.length} of ${tracked.length} shared entries to ${days(TARGET_LEDGERS)} days.` +
+      (overLimit.length > 0
+        ? ` Left ${overLimit.length} for a later run: their fees do not fit in the limit of ${formatXlm(limit)} XLM a run.`
+        : ""),
     entries,
-    restored: archived.length,
-    extended: due.length,
-    feeXlm: stroops / 10_000_000,
+    restored: restore.done.length,
+    extended: extend.done.length,
+    feeXlm: Number(restore.spent + extend.spent) / 10_000_000,
+    limitXlm: none.limitXlm,
+    overLimit,
   };
 }
