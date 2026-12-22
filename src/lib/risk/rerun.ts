@@ -2,6 +2,7 @@ import "server-only";
 
 import { runRiskPipeline } from "@/lib/risk/pipeline";
 import { createRerunQueue, type RerunQueue } from "@/lib/risk/rerun-queue";
+import { MAX_RERUNS_PER_PASS } from "@/lib/risk/run-plan";
 
 /**
  * A fresh risk report for each vault whose listing changed (Sprint 2, item
@@ -32,7 +33,12 @@ function queue(): RerunQueue {
 
 export async function rerunRiskForChangedListings(vaults: readonly string[] | undefined): Promise<void> {
   if (!vaults || vaults.length === 0) return;
-  const outcomes = await queue().enqueue(vaults);
+  // A burst of new or changed listings is not a burst of model calls: the
+  // first few run now, the scheduled run reaches the rest (audit R-2).
+  if (vaults.length > MAX_RERUNS_PER_PASS) {
+    console.warn(`[Risk] ${vaults.length} listings changed in one pass; re-running ${MAX_RERUNS_PER_PASS} now, the scheduled run takes the rest`);
+  }
+  const outcomes = await queue().enqueue(vaults.slice(0, MAX_RERUNS_PER_PASS));
   for (const o of outcomes) {
     if (!o.ok) console.warn(`[Risk] Re-run for ${o.vault} failed; the scheduled run will retry: ${o.error}`);
   }

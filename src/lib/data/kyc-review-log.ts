@@ -38,10 +38,27 @@ export async function reviewAdvice(kycRequestId: string, row: PrecheckSubjectRow
 }
 
 /**
- * Append one decision. A failed write is logged, not thrown: it comes after the
- * decision is recorded (on-chain, for an approval), and failing the request
- * then would report an error for a decision that stands. The note a decision
- * needs is checked before anything is written, in src/lib/data/kyc.ts.
+ * What the log keeps of the AI's advice for an action, as kyc_decide_logged's
+ * arguments. A revoke and a recording on-chain are not decisions on the
+ * documents, so they are not compared with the advice.
+ */
+export function reviewLogFields(action: ReviewAction, advice: ReviewAdvice | null, note: string) {
+  const compared = action === "revoked" || action === "recorded-on-chain" ? null : advice;
+  return {
+    p_precheck: compared?.precheckId ?? null,
+    p_ai_recommendation: compared?.recommendation ?? null,
+    p_ai_reasons: compared?.reasons ?? [],
+    p_ai_agrees: aiAgreement(action, compared?.recommendation ?? null),
+    p_note: note,
+  };
+}
+
+/**
+ * Append one entry that goes with no change of status: a revoke while a
+ * renewal is still under review. Decisions are logged by kyc_decide_logged, in
+ * the same step as the decision. A failed write here is logged, not thrown: it
+ * comes after the revocation is on-chain, and failing the request then would
+ * report an error for something that stands.
  */
 export async function writeReviewLog(entry: {
   caller: AuthedCaller;

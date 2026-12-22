@@ -27,7 +27,12 @@ import { RISK_REPORT_SCHEMA_VERSION } from "@/lib/risk/report";
  * are the real gate.
  */
 
-export const REPORT_ANCHOR_ID = process.env.NEXT_PUBLIC_BLKFNDR_REPORT_ANCHOR_CONTRACT_ID;
+// Only the server uses this address. BLKFNDR_REPORT_ANCHOR_CONTRACT_ID is read
+// when the server runs, so the stack can set it without a rebuild; the
+// NEXT_PUBLIC_ name, fixed when the image is built, is kept for local runs
+// (week 2 audit, R-3: the container had neither and anchored nothing).
+export const REPORT_ANCHOR_ID =
+  process.env.BLKFNDR_REPORT_ANCHOR_CONTRACT_ID?.trim() || process.env.NEXT_PUBLIC_BLKFNDR_REPORT_ANCHOR_CONTRACT_ID;
 
 export interface AnchorResult {
   contract: string;
@@ -39,7 +44,7 @@ export interface AnchorResult {
 
 /** Why anchoring is off, or null when it is configured. */
 export function anchorUnavailable(): string | null {
-  if (!REPORT_ANCHOR_ID) return "NEXT_PUBLIC_BLKFNDR_REPORT_ANCHOR_CONTRACT_ID is not set";
+  if (!REPORT_ANCHOR_ID) return "BLKFNDR_REPORT_ANCHOR_CONTRACT_ID is not set";
   if (!process.env.RISK_ATTESTOR_SECRET) return "RISK_ATTESTOR_SECRET is not set";
   return null;
 }

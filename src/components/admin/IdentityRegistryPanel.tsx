@@ -92,6 +92,8 @@ interface CaseDetail {
   /** The AI pre-check's advice (item 2.2), or null when none ran. */
   precheck?: (PrecheckResult & { createdAt: string }) | null;
   precheckChanged?: boolean;
+  /** The check's version as read, sent back with a decision so a resubmission since is not decided unseen. */
+  updated_at?: string;
   /** When it was read, so a reopened case whose signed URL has expired is read again. */
   fetchedAt: number;
 }
@@ -215,6 +217,16 @@ export function IdentityRegistryPanel() {
     };
   }, []);
 
+  /** Drop what was read of a case, so the next opening reads it again. */
+  const forgetCase = (id: string) => {
+    setDetails((prev) => {
+      const rest = { ...prev };
+      delete rest[id];
+      return rest;
+    });
+    setOpenCase((open) => (open === id ? null : open));
+  };
+
   /**
    * Open one case, pulling its identity data and a signed document URL.
    *
@@ -273,7 +285,9 @@ export function IdentityRegistryPanel() {
   const handleApproveRequest = async (req: QueueRow) => {
     setLoading(true);
     try {
-      const res = await attestKycAction(req.id, noteFor(req.id));
+      const res = await attestKycAction(req.id, noteFor(req.id), details[req.id]?.updated_at);
+      // Whatever happened, what was read is out of date now: read it again next time.
+      forgetCase(req.id);
       if (res.success) {
         toast(
           res.address
@@ -303,7 +317,8 @@ export function IdentityRegistryPanel() {
   const handleRejectRequest = async (submissionId: string, reason: string) => {
     setLoading(true);
     try {
-      const res = await updateKycRequestStatus(submissionId, "rejected", reason, noteFor(submissionId));
+      const res = await updateKycRequestStatus(submissionId, "rejected", reason, noteFor(submissionId), details[submissionId]?.updated_at);
+      forgetCase(submissionId);
       if (!res.success) throw new Error(res.error);
       toast({
         title: "Request Rejected",

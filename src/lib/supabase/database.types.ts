@@ -1222,6 +1222,24 @@ export type Database = {
           updated_at: string
         }[]
       }
+      kyc_decide_logged: {
+        Args: {
+          p_request: string
+          p_reviewer: string
+          p_reviewer_email: string
+          p_status: string
+          p_reason: string
+          p_from: string[]
+          p_seen: string | null
+          p_action: string
+          p_precheck: number | null
+          p_ai_recommendation: string | null
+          p_ai_reasons: string[]
+          p_ai_agrees: boolean | null
+          p_note: string
+        }
+        Returns: { applicant: string; approved_until: string | null }[]
+      }
       project_awaiting_consensus: { Args: { pid: string }; Returns: boolean }
       project_consensus: {
         Args: { pid: string }

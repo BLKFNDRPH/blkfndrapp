@@ -141,12 +141,17 @@ export async function verifyChallenge(
   const existing = await loadAccount(account);
   try {
     if (existing) {
+      // A signer of weight 0 can sign nothing on the ledger, and a medium
+      // threshold of 0 would let it through here. Only signers with weight
+      // count, and at least 1 is always needed (week 2 audit, R-4).
+      const signers = existing.signers.filter((s) => s.weight > 0);
+      if (signers.length === 0) throw new Error("threshold not met: the account has no signer with weight");
       WebAuth.verifyChallengeTxThreshold(
         challengeXdr,
         serverId,
         cfg.networkPassphrase,
-        existing.thresholds.med_threshold,
-        existing.signers,
+        Math.max(1, existing.thresholds.med_threshold),
+        signers,
         cfg.homeDomain,
         cfg.webAuthDomain,
       );

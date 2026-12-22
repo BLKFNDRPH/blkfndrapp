@@ -21,7 +21,7 @@ import { ADDRESS_MAX, composeAddress, kycDetailProblems, kycServerToday, type Ky
 import { identityClient, simulate } from "@/lib/stellar-clients";
 import { currentPrecheck } from "@/lib/data/kyc-precheck";
 import { PRECHECK_SUBJECT_COLUMNS, ownKycPath } from "@/lib/kyc/precheck-subject";
-import { reviewAdvice, writeReviewLog, type ReviewAdvice } from "@/lib/data/kyc-review-log";
+import { reviewAdvice, reviewLogFields, writeReviewLog, type ReviewAdvice } from "@/lib/data/kyc-review-log";
 import { ALREADY_DECIDED_MESSAGE, CHANGED_MESSAGE, DECIDABLE_FROM, requireNote, type ReviewAction } from "@/lib/kyc/review-log";
 
 /**
@@ -131,6 +131,9 @@ async function requireLinkedWallet(
 const IDENTITY_PANEL = "/admin?view=identity";
 
 const DOCUMENTS_BUCKET = "kyc-documents";
+
+/** The least time between two submissions of one check. */
+const RESUBMIT_COOLDOWN_MS = 60_000;
 
 /**
  * Delete the identity documents no submission needs any more.
@@ -245,6 +248,20 @@ export async function submitOwnKyc(input: unknown) {
     .maybeSingle();
 
   if (readError) throw new Error(`Could not save KYC submission: ${readError.message}`);
+
+  // One submission a minute. Each one emails every reviewer and starts a
+  // pre-check, and nothing a person does by hand needs more (week 2 audit,
+  // K-8). Read with the service role: the applicant has no grant on the time.
+  if (existing?.status === "pending") {
+    const { data: last } = await createAdminClient()
+      .from("kyc_requests")
+      .select("updated_at")
+      .eq("user_id", caller.userId)
+      .maybeSingle();
+    if (last && Date.now() - new Date(last.updated_at).getTime() < RESUBMIT_COOLDOWN_MS) {
+      throw new Error("You submitted a moment ago. Wait a minute, then submit again.");
+    }
+  }
 
   if (!existing) {
     if (parsed.stellarAddress) {
@@ -550,6 +567,11 @@ async function refuseSelfReview(caller: AuthedCaller, submissionId: string, atte
   throw new AuthError(SELF_REVIEW_MESSAGE, 403);
 }
 
+/** A version stamp from the reviewer's screen, or null when none was sent. */
+function seenVersion(seen: unknown): string | null {
+  return typeof seen === "string" && seen.length > 0 && seen.length <= 64 ? seen : null;
+}
+
 export async function decideSubmission(
   submissionId: string,
   decision: "approved" | "rejected",
@@ -564,7 +586,13 @@ export async function decideSubmission(
      * when the caller has already read it, saves reading it again. note is the
      * reviewer's, required when the decision goes against the AI's advice.
      */
-    review?: { action?: ReviewAction; advice?: ReviewAdvice | null; note?: unknown };
+    review?: {
+      action?: ReviewAction;
+      advice?: ReviewAdvice | null;
+      note?: unknown;
+      /** updated_at of the check as the reviewer's screen read it (audit K-4). */
+      seen?: unknown;
+    };
   } = {},
 ) {
   const caller = await requireKycReviewer();
@@ -595,6 +623,10 @@ export async function decideSubmission(
     // down, which agrees with "needs attention", then approve what is by then
     // a check with no documents and so no advice (week 2 audit, K-2).
     if (!DECIDABLE_FROM[action].includes(before.status)) throw new Error(ALREADY_DECIDED_MESSAGE);
+    // The reviewer decided what their screen showed. If the applicant has
+    // resubmitted since, that is not what is on file now (audit K-4).
+    const seen = seenVersion(options.review?.seen);
+    if (seen && seen !== before.updated_at) throw new Error(CHANGED_MESSAGE);
     if (advice === undefined) advice = await reviewAdvice(submissionId, before);
     note = requireNote(action, advice?.recommendation ?? null, options.review?.note);
   }
@@ -605,14 +637,21 @@ export async function decideSubmission(
   // window between checking whose it is and deciding it. Nor between reading
   // the check above and deciding it: a check resubmitted or decided in that
   // moment no longer has that status and time, and is left alone.
-  let update = admin
-    .from("kyc_requests")
-    .update({ status: decision, rejection_reason: reason })
-    .eq("id", submissionId)
-    .neq("user_id", caller.userId)
-    .in("status", DECIDABLE_FROM[action]);
-  if (before) update = update.eq("updated_at", before.updated_at);
-  const { data, error } = await update.select("user_id, verified_until").maybeSingle();
+  //
+  // The decision and its review-log entry are written together by
+  // kyc_decide_logged (20261222120000): both, or neither (audit K-7).
+  const { data: decided, error } = await admin.rpc("kyc_decide_logged", {
+    p_request: submissionId,
+    p_reviewer: caller.userId,
+    p_reviewer_email: caller.email ?? "",
+    p_status: decision,
+    p_reason: reason,
+    p_from: DECIDABLE_FROM[action],
+    p_seen: before?.updated_at ?? null,
+    p_action: action,
+    ...reviewLogFields(action, advice ?? null, note),
+  });
+  const data = decided?.[0] ? { user_id: decided[0].applicant, verified_until: decided[0].approved_until } : null;
 
   if (error) throw new Error(`Could not record KYC decision: ${error.message}`);
   if (!data) {
@@ -625,16 +664,6 @@ export async function decideSubmission(
     if (own) throw new Error(CHANGED_MESSAGE);
     throw new Error("Could not record KYC decision: no such submission.");
   }
-
-  await writeReviewLog({
-    caller,
-    kycRequestId: submissionId,
-    applicantId: data.user_id,
-    action,
-    advice: advice ?? null,
-    note,
-    rejectionReason: reason,
-  });
 
   // The decision cleared the identity details and the document's path
   // (kyc_requests_drop_identity_after_decision). This deletes the file.
@@ -688,7 +717,7 @@ export async function decideSubmission(
  * The chain write comes before the database decision on purpose: a failed attest
  * must not leave a submission marked approved that the ledger never recorded.
  */
-export async function attestSubmission(submissionId: string, note?: unknown) {
+export async function attestSubmission(submissionId: string, note?: unknown, seen?: unknown) {
   const caller = await requireKycReviewer();
   z.string().uuid().parse(submissionId);
 
@@ -712,7 +741,7 @@ export async function attestSubmission(submissionId: string, note?: unknown) {
 
   const { data: sub, error } = await admin
     .from("kyc_requests")
-    .select(`user_id, stellar_address, details_hash, status, verified_until, ${PRECHECK_SUBJECT_COLUMNS}`)
+    .select(`user_id, stellar_address, details_hash, status, verified_until, updated_at, ${PRECHECK_SUBJECT_COLUMNS}`)
     .eq("id", submissionId)
     .maybeSingle();
   if (error) throw new Error(`Could not read KYC submission: ${error.message}`);
@@ -720,6 +749,10 @@ export async function attestSubmission(submissionId: string, note?: unknown) {
   // Before the chain write: decideSubmission would refuse too, but only after
   // the attestation had already gone on the record.
   if (isSelfReview(caller.userId, sub.user_id)) await refuseSelfReview(caller, submissionId, "Attest");
+  // Before the chain write: what is about to be attested must be what the
+  // reviewer's screen showed, not a resubmission that arrived since (audit K-4).
+  const seenAt = seenVersion(seen);
+  if (seenAt && seenAt !== sub.updated_at) throw new Error(CHANGED_MESSAGE);
   // Approved on its documents and still without a wallet: there is nothing to
   // record yet, and nothing new to tell the applicant or the review log.
   if (sub.status === "approved" && !sub.stellar_address) {
@@ -744,7 +777,7 @@ export async function attestSubmission(submissionId: string, note?: unknown) {
   const action: ReviewAction =
     sub.status === "approved" ? "recorded-on-chain" : sub.stellar_address ? "approved" : "approved-awaiting-wallet";
   const advice = action === "recorded-on-chain" ? null : await reviewAdvice(submissionId, sub);
-  const review = { action, advice, note: requireNote(action, advice?.recommendation ?? null, note) };
+  const review = { action, advice, note: requireNote(action, advice?.recommendation ?? null, note), seen: seenAt };
 
   // A renewal: a check under review that an earlier approval still stands for.
   const renewal = sub.status === "pending" && sub.verified_until !== null;

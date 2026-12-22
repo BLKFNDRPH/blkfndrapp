@@ -31,6 +31,7 @@ Defined in [docker-compose.yml](../docker-compose.yml).
 | `settle-stalled-cron` | `curlimages/curl:8.11.1` | Every `SETTLE_STALLED_INTERVAL_SECONDS` (default 86400, daily) | `POST /api/settle-stalled` | `INDEXER_SECRET`; the app needs `OPS_FUNDING_SUBMITTER_SECRET` |
 | `keep-alive-cron` | `curlimages/curl:8.11.1` | Every `KEEP_ALIVE_INTERVAL_SECONDS` (default 86400, daily) | `POST /api/keep-alive` | `INDEXER_SECRET`; the app needs `OPS_FUNDING_SUBMITTER_SECRET` |
 | `governance-keeper-cron` | `curlimages/curl:8.11.1` | Every `GOVERNANCE_KEEPER_INTERVAL_SECONDS` (default 900, 15 minutes) | `POST /api/governance-keeper` | `INDEXER_SECRET`; the app needs `OPS_FUNDING_SUBMITTER_SECRET` |
+| `risk-run-cron` | `curlimages/curl:8.11.1` | Every `RISK_RUN_INTERVAL_SECONDS` (default 3600, hourly) | `POST /api/risk-run` | `INDEXER_SECRET`; to anchor, the app needs `BLKFNDR_REPORT_ANCHOR_CONTRACT_ID` and `RISK_ATTESTOR_SECRET` |
 | `notification-emails-cron` | `curlimages/curl:8.11.1` | Every `NOTIFICATION_EMAILS_INTERVAL_SECONDS` (default 60) | `POST /api/notification-emails` | `INDEXER_SECRET`; the app needs a Resend key to send (see [Email](#email)) |
 
 Each cron waits until the app passes its healthcheck, then loops. It calls
@@ -38,9 +39,10 @@ Each cron waits until the app passes its healthcheck, then loops. It calls
 `Authorization: Bearer $INDEXER_SECRET` and an empty JSON body. `curl --fail`
 makes an HTTP error visible: the log shows `<name>: run failed at <time>`. A
 successful run prints the route's JSON reply. The request timeout is 120 seconds,
-or 600 seconds for keep-alive and 300 for the governance keeper.
+or 600 seconds for keep-alive, 300 for the governance keeper and 800 for the
+risk run.
 
-All six routes check the bearer token with a constant-time compare. If
+All seven routes check the bearer token with a constant-time compare. If
 `INDEXER_SECRET` is unset in the app, they refuse every request and the app logs
 `INDEXER_SECRET is not set — rejecting request.`
 
@@ -55,6 +57,31 @@ keyed by event id, and stores a ledger cursor. It follows the RPC cursor through
 quiet stretches; Soroban RPC scans at most about 10,000 ledgers per request. A
 cursor older than the RPC's retention restarts at the oldest retained ledger.
 Each run also retries metadata for up to 5 projects still titled `Project #<id>`.
+
+### risk-run-cron
+
+Keeps the risk reports current and anchored. The indexer starts a re-run when a
+listing changes, but that is one attempt: this run is what retries a re-run that
+failed, scores a listing once it has been approved, and anchors a report stored
+while the registry was out of reach.
+
+[src/lib/risk/pipeline.ts](../src/lib/risk/pipeline.ts) is bounded on purpose:
+
+- Only vaults a signed-out visitor can see are scored. A listing awaiting
+  approval, or hidden, costs no model call and no anchor.
+- The model is asked only when a vault's listing, builder record, terms or the
+  rules changed. A model that is down never replaces a report that has model
+  findings with a rules-only one while those are unchanged.
+- At most `RISK_MAX_REPORTS_PER_DAY` reports are stored in 24 hours (default
+  200). Past that, changed vaults are marked `deferred` and wait for a later
+  run. A run with `{"force": true}` is an operator's own and is not held back.
+- One run at a time: a scheduled run and an indexer re-run queue behind each
+  other.
+
+After a change to the rules (`RULES_VERSION` in
+[rules.ts](../src/lib/risk/rules.ts)), the next run rewrites every listed
+vault's report and anchors each one, a transaction per report paid by the
+attestor key.
 
 ### ops-funding-cron
 
@@ -276,6 +303,9 @@ stellar contract id asset --asset USDC:<ISSUER_G_ADDRESS> --network testnet
 | `UNSLOTH_BASE_URL` | No | [unsloth.ts](../src/lib/ai/unsloth.ts) | The Unsloth server for the AI listing review and the risk reports' model findings, e.g. `http://host.docker.internal:8888` for Unsloth on the Docker host. Unset turns the review off and makes risk reports rules-only. Runtime only, so a change needs a redeploy, not a rebuild. See [AI Features](ai-features.md#model-and-configuration) |
 | `UNSLOTH_API_KEY` | With a key on the server | [unsloth.ts](../src/lib/ai/unsloth.ts) | The server's `sk-unsloth-…` key, sent as a bearer token. Server-only |
 | `UNSLOTH_MODEL` | No | [unsloth.ts](../src/lib/ai/unsloth.ts) | A model id from `GET /v1/models`. Unset means the model the server has loaded. It must read pictures |
+| `BLKFNDR_REPORT_ANCHOR_CONTRACT_ID` | To anchor risk reports | [anchor.ts](../src/lib/risk/anchor.ts) | The report-anchor registry's address (`C…`). Read at run time, so no rebuild. Without it reports are stored and shown as not anchored yet. |
+| `RISK_ATTESTOR_SECRET` | To anchor risk reports | [anchor.ts](../src/lib/risk/anchor.ts) | Secret seed of the attestor key on the registry's roster. Used for nothing else; keep only fee money on it. |
+| `RISK_MAX_REPORTS_PER_DAY` | No | [run-plan.ts](../src/lib/risk/run-plan.ts) | Most reports stored in 24 hours. Default 200. |
 | `KYC_FINGERPRINT_SECRET` | For the KYC duplicate check | [fingerprint.ts](../src/lib/kyc/fingerprint.ts) | At least 32 characters (`openssl rand -hex 32`). Keys the ID fingerprint the pre-check's duplicate check compares. Set once and never change it: a new value makes every stored fingerprint stop matching. Unset turns the duplicate check off. See [Private data](privacy.md#ai-pre-check) |
 | `KYC_PRECHECK_MAINNET` | No | [kyc-precheck.ts](../src/lib/data/kyc-precheck.ts) | `1` runs the KYC AI pre-check on Mainnet too. Unset: Testnet only |
 | `RESEND_API_KEY` | No | [secrets.ts](../src/lib/secrets.ts) | Env fallback for the `resend_api_key` Vault secret, which the notification emails cron sends with. Prefer the Vault (Settings in the admin console). Without either, nothing is emailed |
