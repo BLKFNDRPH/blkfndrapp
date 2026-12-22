@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  anchorTxUrl,
+  anchorUrl,
+  findingSource,
   bandCopy,
   inputLabel,
   isStale,
@@ -53,11 +54,19 @@ test("a report is stale only when both listing hashes are known and differ", () 
 });
 
 test("links point at the anchor transaction and the report's exact bytes", () => {
-  assert.equal(
-    anchorTxUrl("https://stellar.expert/explorer/testnet", "abc123"),
-    "https://stellar.expert/explorer/testnet/tx/abc123",
-  );
+  const base = "https://stellar.expert/explorer/testnet";
+  const contract = `C${"A".repeat(55)}`;
+  assert.equal(anchorUrl(base, { tx: HASH("f"), contract }), `${base}/tx/${HASH("f")}`);
+  // An anchor recovered from the ledger has no transaction id to link to.
+  assert.equal(anchorUrl(base, { tx: "recovered", contract }), `${base}/contract/${contract}`);
+  assert.equal(anchorUrl(base, { tx: "../account/x", contract }), `${base}/contract/${contract}`);
   assert.equal(reportBytesUrl(HASH("e")), `/api/risk-reports/${HASH("e")}`);
+});
+
+test("a model finding is labelled as the AI's reading of the builder's text", () => {
+  assert.equal(findingSource("listing", "model-vague-budget"), "AI reading of the builder's own text");
+  assert.equal(findingSource("listing", "description-short"), "Listing");
+  assert.equal(findingSource("builder-record", "model-x"), "Builder's record");
 });
 
 test("labels and short hashes", () => {

@@ -15,8 +15,8 @@ import {
 
 /**
  * The AI pre-check's advice on an opened case (Sprint 2, item 2.2). Advice
- * only: the reviewer decides, and nothing here changes the case. The fuller
- * reviewer screen with the recommendation and its reasons is item 3.1.
+ * only: the reviewer decides, and nothing here changes the case. A decision
+ * against it needs the reviewer's note, kept in the review log (item 3.1).
  */
 
 const STATUS_CLASS = {
@@ -25,7 +25,14 @@ const STATUS_CLASS = {
   unable: "border-border text-muted-foreground",
 } as const;
 
-export function PrecheckSummary({ precheck }: { precheck: (PrecheckResult & { createdAt: string }) | null | undefined }) {
+export function PrecheckSummary({
+  precheck,
+  changed = false,
+}: {
+  precheck: (PrecheckResult & { createdAt: string }) | null | undefined;
+  /** The newest pre-check on file is of documents or details the check no longer holds. */
+  changed?: boolean;
+}) {
   return (
     <section aria-labelledby="precheck-title" className="space-y-3 px-6 py-5 md:px-8 border-t border-border/60">
       <h3 id="precheck-title" className="flex items-center gap-2 text-sm font-semibold">
@@ -34,7 +41,13 @@ export function PrecheckSummary({ precheck }: { precheck: (PrecheckResult & { cr
         <span className="font-normal text-muted-foreground">· advice only, you decide</span>
       </h3>
 
-      {!precheck ? (
+      {!precheck && changed ? (
+        <p role="status" className="rounded-md border border-amber-300 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:text-amber-300">
+          The documents or details changed after the last pre-check ran, so its advice no longer applies. A
+          resubmission gets a new one within a minute or two: close and reopen the case. If none appears, the
+          change was made without resubmitting, so check this one with extra care.
+        </p>
+      ) : !precheck ? (
         <p className="text-sm text-muted-foreground">
           No pre-check for this submission. It runs on Testnet when a check is filed, and takes a minute or two.
         </p>

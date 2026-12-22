@@ -95,9 +95,25 @@ export function isStale(entry: RiskReportEntry | undefined, listingHash: string 
   return Boolean(entry && listingHash && written && written !== listingHash);
 }
 
-/** Where a backer checks the anchor: the transaction on Stellar Expert. */
-export function anchorTxUrl(explorerBase: string, tx: string): string {
-  return `${explorerBase}/tx/${encodeURIComponent(tx)}`;
+/**
+ * Where a backer checks the anchor on Stellar Expert: the transaction, or the
+ * registry contract when the transaction id was not kept. An anchor found
+ * already on the ledger after a failed write is stored with tx "recovered"
+ * (src/lib/risk/anchor.ts), and /tx/recovered is a dead link (audit R-8).
+ */
+export function anchorUrl(explorerBase: string, anchor: { tx: string; contract: string }): string {
+  return /^[0-9a-f]{64}$/.test(anchor.tx)
+    ? `${explorerBase}/tx/${anchor.tx}`
+    : `${explorerBase}/contract/${encodeURIComponent(anchor.contract)}`;
+}
+
+/**
+ * Who a finding comes from. A listing finding whose code starts "model-" is
+ * the AI model's reading of text the builder wrote, not a rule's, and a backer
+ * should know which (audit R-1).
+ */
+export function findingSource(input: string, code: string): string {
+  return input === "listing" && code.startsWith("model-") ? "AI reading of the builder's own text" : inputLabel(input);
 }
 
 /** Where a backer reads the report's exact bytes, whose SHA-256 is the hash. */

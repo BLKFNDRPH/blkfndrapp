@@ -133,6 +133,7 @@ export const ACTIONS = {
   "src/app/actions.ts#updateKycRequestStatus": { level: KYC_REVIEWERS, args: [UUID, "approved"], positiveOk: /no such submission/ },
   "src/app/actions.ts#attestKycAction": { level: KYC_REVIEWERS, args: [UUID] },
   "src/app/actions.ts#revokeKycAction": { level: KYC_REVIEWERS, args: [UUID] },
+  "src/app/actions.ts#getKycReviewLogAction": { level: KYC_REVIEWERS },
   "src/app/actions.ts#getMyManagedAttestorAction": { level: KYC_REVIEWERS, refusedWhen: "null", positiveOk: /./ },
   "src/app/actions.ts#triggerIndexerSync": "admin",
   "src/app/actions.ts#submitMilestoneProof": {

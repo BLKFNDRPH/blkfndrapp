@@ -23,6 +23,10 @@ import {
   KycDetailsError,
 } from "@/lib/data/kyc";
 import type { KycRulesField } from "@/lib/kyc/rules";
+import { ALREADY_DECIDED_MESSAGE, CHANGED_MESSAGE, NOTE_REQUIRED_MESSAGE } from "@/lib/kyc/review-log";
+
+const REVIEWER_MESSAGES = [NOTE_REQUIRED_MESSAGE, ALREADY_DECIDED_MESSAGE, CHANGED_MESSAGE];
+import { listReviewLog } from "@/lib/data/kyc-review-log";
 import { readVaultState } from "@/lib/vault-state";
 
 // Every export here is a public HTTP endpoint. Each one guards itself, and the
@@ -160,11 +164,15 @@ export async function updateKycRequestStatus(
   submissionId: string,
   status: "approved" | "rejected",
   rejectionReason?: string,
+  /** The reviewer's note, required when the decision goes against the AI pre-check. */
+  note?: string,
 ): Promise<{ success: true } | { success: false; error: string }> {
   try {
-    await decideSubmission(submissionId, status, rejectionReason);
+    await decideSubmission(submissionId, status, rejectionReason, { review: { note } });
     return { success: true as const };
   } catch (error) {
+    // Said in the reviewer's words; anything else stays a plain failure.
+    if (error instanceof Error && REVIEWER_MESSAGES.includes(error.message)) return { success: false, error: error.message };
     return authFailure(error) ?? { success: false, error: "Could not record decision." };
   }
 }
@@ -177,9 +185,10 @@ export async function updateKycRequestStatus(
  */
 export async function attestKycAction(
   submissionId: string,
+  note?: string,
 ): Promise<{ success: true; address: string | null } | { success: false; error: string }> {
   try {
-    const { address } = await attestSubmission(submissionId);
+    const { address } = await attestSubmission(submissionId, note);
     return { success: true as const, address };
   } catch (error) {
     return (
@@ -315,3 +324,15 @@ export async function submitMilestoneProof(
 // service-role insert, so exposing it would let anyone send any user an
 // arbitrary notification (in-app phishing). It must stay internal to the
 // server-only data layer.
+
+/**
+ * The KYC review log (item 3.1), newest first: every check's, or one check's
+ * history. KYC reviewers and owners.
+ */
+export async function getKycReviewLogAction(query?: { before?: number; kycRequestId?: string }) {
+  try {
+    return { success: true as const, ...(await listReviewLog(query ?? {})) };
+  } catch (error) {
+    return authFailure(error) ?? { success: false as const, error: "Could not read the review log." };
+  }
+}

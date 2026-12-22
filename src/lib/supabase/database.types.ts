@@ -430,6 +430,7 @@ export type Database = {
           recommendation: string
           result: Json
           rules_version: number
+          subject: string | null
           user_id: string
         }
         Insert: {
@@ -441,6 +442,7 @@ export type Database = {
           recommendation: string
           result: Json
           rules_version: number
+          subject?: string | null
           user_id: string
         }
         Update: {
@@ -452,6 +454,7 @@ export type Database = {
           recommendation?: string
           result?: Json
           rules_version?: number
+          subject?: string | null
           user_id?: string
         }
         Relationships: [
@@ -467,6 +470,69 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kyc_review_log: {
+        Row: {
+          action: string
+          ai_agrees: boolean | null
+          ai_reasons: string[]
+          ai_recommendation: string | null
+          applicant_id: string | null
+          created_at: string
+          id: number
+          kyc_request_id: string | null
+          note: string
+          precheck_id: number | null
+          rejection_reason: string
+          reviewer_email: string
+          reviewer_id: string | null
+        }
+        Insert: {
+          action: string
+          ai_agrees?: boolean | null
+          ai_reasons?: string[]
+          ai_recommendation?: string | null
+          applicant_id?: string | null
+          created_at?: string
+          id?: never
+          kyc_request_id?: string | null
+          note?: string
+          precheck_id?: number | null
+          rejection_reason?: string
+          reviewer_email?: string
+          reviewer_id?: string | null
+        }
+        Update: {
+          action?: string
+          ai_agrees?: boolean | null
+          ai_reasons?: string[]
+          ai_recommendation?: string | null
+          applicant_id?: string | null
+          created_at?: string
+          id?: never
+          kyc_request_id?: string | null
+          note?: string
+          precheck_id?: number | null
+          rejection_reason?: string
+          reviewer_email?: string
+          reviewer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kyc_review_log_kyc_request_id_fkey"
+            columns: ["kyc_request_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kyc_review_log_precheck_id_fkey"
+            columns: ["precheck_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_prechecks"
             referencedColumns: ["id"]
           },
         ]
