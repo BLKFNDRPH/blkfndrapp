@@ -2,7 +2,7 @@
 
 _Written 2026-12-29. What is left after the code for 3.5 and 3.6, in the order to do it. Each step says who can do it and what to record in [progress.md](progress.md)._
 
-## 1. Deploy 3.5 and 3.6 first
+## 1. Deploy 3.5 and 3.6 first: done 2026-12-30
 
 Who: whoever deploys the stack. No migration and no new variable: `BLKFNDR_REPORT_ANCHOR_CONTRACT_ID` and the identity registry's id are already set.
 
@@ -13,7 +13,9 @@ Check:
 - `https://blkfndr.com/builders/GCAEK4A4UOTJ4ERREBOXZEWPCPGY3ADY3QKMDGDQEHYPUUM6EXTI7WY5` answers 200 without signing in.
 - Admin → Health: the indexer's last pass is under two minutes old and nothing is unprocessed.
 
-## 2. Approve a test check (3.2)
+## 2. Approve a test check (3.2): done 2026-12-30
+
+Attested in [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc), indexed 54 seconds later. The steps below are kept for the next check.
 
 Who: a KYC attestor (a `kyc_manager`), from an account that did not file the check. Owners hold no managed attestor key, so they can't write the attestation this way.
 

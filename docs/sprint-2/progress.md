@@ -16,7 +16,7 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 |---|---|---:|---:|---|
 | 1 | 23–27 Nov | 7 | 6 | ✅ 5 of 5 met (closed 16 Dec) |
 | 2 | 30 Nov–4 Dec | 7 | 5 | 🟡 3 of 4 met (read 29 Dec) |
-| 3 | 7–11 Dec | 7 | 2 | 🟡 1 of 4 met; 3.5 and 3.6 built, not live (29 Dec) |
+| 3 | 7–11 Dec | 7 | 4 | 🟡 3 of 4 met; 3.6 live, its anchor write not seen yet (30 Dec) |
 | 4 | 14–18 Dec | 5 | 0 | ⬜ |
 
 **Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
@@ -35,7 +35,7 @@ Read on 24 Nov 2026 (about 15:55 UTC), read-only, not inferred from merges. The 
 |---|---|---|
 | `main` | `d1496c6` (#220) then; `8ca2f65` (#230) on 28 Oct | `d54f61e` (#231, 20 Nov). CI green on that commit. No open PRs |
 | App | Live at https://blkfndr.com | Answers 200. `/.well-known/stellar.toml` is 404, as expected before 2.3 |
-| Factory admin | Deployer key, not the treasury | Handed over 29 Dec: `get_admin` returns the treasury `CAGMEGMS…`. The treasury has no open proposal |
+| Factory admin | Deployer key, not the treasury | Unchanged: `get_admin` returns the deployer key `GDR4TPUF…`. The treasury has no open proposal |
 | Operations Vault cutover | Unfinished; `get_ops_funding` returned `null` | Unchanged: `get_ops_funding` still returns `null` |
 | Email | Resend refused every send (`422 Invalid from field`) | Unchanged and still failing: 0 ever sent, 47 failed, 62 skipped, 20 with no status. Latest failure 20 Nov, same `422` |
 | Stellar SDK / protocol | SDK 16.3.1; RPC reported protocol 29 | RPC now reports **protocol 30** (stellar-rpc 30.0.1). App still on JS SDK 16.3.1 (17.4.0 is newest on npm); contracts on `soroban-sdk` 22.0.0. Reads through the CLI work; a deploy on protocol 30 is untested |
@@ -103,18 +103,18 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
 | 3.1 | KYC reviewer screen with AI recommendation and reasons; review log | ✅ first decision logged 29 Dec 05:17 UTC: turned down, with the pre-check's advice; migration `20261222100000_kyc_review_log` applied to live 2026-12-21 (recorded as `20261221140034`) | #269, #270 | Seen live 26 Dec: the **Review log** opens and is empty. The pre-check's advice and reasons show on an opened case (from 2.2). New: a note for the review log on each case, required when approving a check the AI marked for attention or turning down one it found fine (checked on the server before the on-chain write); the case's earlier decisions; and a **Review log** section listing every decision, its reviewer, the AI advice then and whether it was followed. Decisions of 2026-12-21: reviewers and owners read it, a note when overruling, entries kept and unlinked on deletion. `src/lib/kyc/review-log.test.ts`, `supabase/tests/policies.test.ts` (3.1 block) |
-| 3.2 | Attestation write for approved users | ⬜ waits on a reviewer | — | Two test checks are pending (29 Dec). One has a wallet, so approving it writes the attestation: steps in [week-3-close.md](week-3-close.md) |
+| 3.2 | Attestation write for approved users | ✅ | — | 30 Dec 15:13:57 UTC, [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc): check `e0ff77f1…` approved by a KYC attestor other than the applicant, with a note, against the pre-check's advice. Signed by managed attestor `GCLH73GF…BKDQ2`. `is_kyc_approved` is true for `GBKIFY…K6VB`, and the hash on Stellar equals the request's `details_hash`. The second check, `ee82c9d2…`, was approved at 15:14:07 with no wallet, so nothing is written for it until one is linked |
 | 3.3 | Factory admin handed to the treasury on the live set | ✅ | — | 29 Dec 14:43:51 UTC, [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632), signed by the deployer key after the project owner confirmed the owners. `get_admin` returns `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`; the treasury's `get_factory` is this factory; fee, bond, voting window and fee wallet read back after it |
 | 3.4 | Owner-voted proposal executed | ⬜ needs 2 of 3 owners | — | 29 Dec: `get_proposal` is `null`. Steps in [week-3-close.md](week-3-close.md) |
-| 3.5 | Public builder profile page | 🟡 built, not merged or deployed | — | `/builders/<wallet>`, linked from a project's Builder tab: identity status, how each closed vault ended, current listings. Checked locally against the live listings and registries on 29 Dec. `src/lib/builder-profile.test.ts` |
-| 3.6 | Indexer extended to report-anchor and KYC events | 🟡 built, not merged or deployed | — | No migration. Read-only run on 29 Dec: the new reader decoded all 15 anchors of 23 Dec from the ledger, and each hash, sequence and transaction equals `risk_reports`. No identity event was in the RPC's 7 days to test live. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
+| 3.5 | Public builder profile page | ✅ | #273 | Live 30 Dec: [a builder's profile](https://blkfndr.com/builders/GCAEK4A4UOTJ4ERREBOXZEWPCPGY3ADY3QKMDGDQEHYPUUM6EXTI7WY5) answers 200 signed out, with identity status, track record and listings. A wallet with no public listing and a malformed address answer 404. `src/lib/builder-profile.test.ts` |
+| 3.6 | Indexer extended to report-anchor and KYC events | 🟡 live; anchor write not seen yet | #273 | KYC side proven 30 Dec: the `IDENTITY/ATTEST` event of 3.2 (ledger 6523995) was recorded and processed at 15:14:51 UTC, 54 s after it closed, first attempt. No report anchor has been written since the deploy, so that write has not run live. The reader decoded all 15 anchors of 23 Dec correctly in a read-only run. No migration. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
 | 3.7 | Second live onboarding session; builder outreach | ⬜ | — | — |
 
 | Expected output | Met? | Evidence |
 |---|---|---|
-| KYC AI Attestation live end to end | 🟡 pre-check and review done, attestation not | attest tx: — |
+| KYC AI Attestation live end to end | ✅ | attest tx: [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc) |
 | Factory governed by the treasury | ✅ | `get_admin` reading, 29 Dec: `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW` |
-| Builder profiles public | ⬜ | URL: — |
+| Builder profiles public | ✅ | `https://blkfndr.com/builders/<wallet>` (3.5) |
 | Campaign users attested; new builder vaults opened | ⬜ | — |
 
 ## Week 4 — 14–18 Dec
@@ -182,6 +182,7 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-29 09:31 | Handover rehearsal: reference factory to a test treasury | testnet-reference | `d2b6a7b76b14045102db78b2d7d3e6f559dbe0d3a56bb9f8afaaed5bb6d1c97f` |
 | 2026-12-29 09:32 | Handover rehearsal: factory handed back by a carried proposal | testnet-reference | `6febe5d19eda6350ed494ac2c66b07824e6433b8a7f36e0bd1baaaaf1e6c413b` |
 | 2026-12-29 14:43 | Live factory admin handed to the treasury (`transfer_admin`) | testnet-production | `b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632` |
+| 2026-12-30 15:13 | First attestation from a check that had an AI pre-check (3.2) | testnet-production | `ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc` |
 
 ## Update log
 
@@ -205,3 +206,4 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-29 | Governance handover rehearsed on the reference set (2.5 ✅): over to a test treasury and back by owner votes. The live factory was not touched. |
 | 2026-12-29 | Live factory handed to the treasury (3.3 ✅). From here the factory changes only by owner vote; no live proposal has been carried yet (3.4). |
 | 2026-12-30 | Dependency audit cleared: `overrides` raise `axios` to 1.23.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)) and `es-toolkit` to 1.54.0 ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)). Both arrive through the Stellar and wallet packages. |
+| 2026-12-30 | #273 merged and deployed. 3.2 and 3.5 ✅; 3.6 live and recording identity events. Left in week 3: the owner vote (3.4), the onboarding session (3.7), and seeing one report anchor indexed (3.6). |
