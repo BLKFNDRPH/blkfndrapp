@@ -425,3 +425,32 @@ test("a NUL in a builder's metadata CID is stored as U+FFFD", async () => {
     assert.ok(!body.includes("\\u0000"), `${kind(e)} would still be refused`);
   }
 });
+
+test("a registry event keeps its subject from the third topic, and its bytes as hex", async () => {
+  const REGISTRY = "CAQ3KAVM2MOWVAMEZIODYUIZFLTHYLZTPFDE45JZFXEF5X7RE3EFUQHF";
+  const IDENTITY = "CAILTHEYMBPUPQ2OM5KXTE2QKOTDRQEMIL3UAKWFMA2EWKUWHZ4FDHQ3";
+  const hash = xdr.ScVal.scvBytes(Buffer.alloc(32, 0xab));
+  const u32 = (n: number) => nativeToScVal(n, { type: "u32" });
+
+  const anchor = event(REGISTRY, DEPLOY_LEDGER, 1, 0, ["ANCHOR", "RECORDED"], vec(u32(2), hash, u32(1), addr(STAKER), u64(1_798_000_000)));
+  anchor.topic.push(addr(KNOWN_VAULT));
+  anchor.txHash = "f0".repeat(32);
+  const chain = [
+    anchor,
+    event(IDENTITY, DEPLOY_LEDGER, 2, 0, ["IDENTITY", "ATTEST"], vec(addr(BUILDER), hash)),
+    event(IDENTITY, DEPLOY_LEDGER, 3, 0, ["IDENTITY", "REVOKE"], addr(BUILDER)),
+  ];
+  const { events } = await collectEvents({
+    getEvents: standInRpc(chain, DEPLOY_LEDGER + 10).getEvents,
+    contractIds: [REGISTRY, IDENTITY],
+    startLedger: DEPLOY_LEDGER,
+    latestLedger: DEPLOY_LEDGER + 10,
+  });
+
+  assert.deepEqual(kinds(events), ["ANCHOR/RECORDED", "IDENTITY/ATTEST", "IDENTITY/REVOKE"]);
+  const [recorded, attest, revoke] = events;
+  assert.deepEqual(recorded.payload, [KNOWN_VAULT, 2, "ab".repeat(32), 1, STAKER, 1_798_000_000n]);
+  assert.equal(recorded.txHash, "f0".repeat(32));
+  assert.deepEqual(attest.payload, [BUILDER, "ab".repeat(32)]);
+  assert.equal(revoke.payload, BUILDER);
+});

@@ -33,7 +33,7 @@ graph TB
     ADM[blkfndr-admin] -.->|roster only, off the money path| APP[Platform app]
 ```
 
-A vault trusts only the addresses the factory pinned into it at creation, so a project cannot be pointed at a different fee wallet or identity registry after the fact. The factory's admin can be handed to the treasury, which puts fee and policy changes behind an owner vote rather than one signature. **That handover has not happened on testnet:** the live factory's admin is still the deployer key `GDR4TPUF…`, so a carried treasury proposal that calls the factory cannot execute yet.
+A vault trusts only the addresses the factory pinned into it at creation, so a project cannot be pointed at a different fee wallet or identity registry after the fact. The factory's admin can be handed to the treasury, which puts fee and policy changes behind an owner vote rather than one signature. **On testnet that handover happened on 2026-12-29** ([`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632)): the live factory's admin is the treasury `CAGMEGMS…`.
 
 ## Deployed to testnet
 
@@ -137,10 +137,10 @@ Read from the live factory on 2026-10-08 (`stellar contract invoke --send=no`, r
 | Minimum contribution | `get_min_contribution` | 50,000,000 (5 units) |
 | Milestone voting window | `get_voting_window` | 604,800 s (7 days) |
 | Minimum bond | `get_bond_percentage` | 500 bps (5% of the goal) |
-| Factory admin | `get_admin` | `GDR4TPUF…` (the deployer key, not the treasury) |
+| Factory admin | `get_admin` | `CAGMEGMS…` (the treasury, since 2026-12-29) |
 | Last project id issued | `get_project_count` | 22. This factory started at #12 (2026-10-07) |
 
-The previous factory charged 300 base units, almost certainly a leftover from the earlier percentage model (300 bps = 3%). Changing the fee needs `update_platform_fee` from the factory admin, or a treasury `SetFee` vote once the treasury is the factory admin.
+The previous factory charged 300 base units, almost certainly a leftover from the earlier percentage model (300 bps = 3%). Changing the fee now needs a treasury `SetFee` vote, because the treasury is the factory admin.
 
 ## Storage lifetime
 
@@ -441,7 +441,7 @@ Distribution cycles are rate-limited to one carried release per **30 days** (`MI
 | `SetShareholders(Vec<Shareholder>)` | Replaces the register with a deliberate unequal split |
 | `SetOpsFunding(OpsFundingTerms)` | The monthly cut routed to the Operations Vault |
 
-The first eight call the factory, so they execute only once the treasury is the factory's admin. The live factory's admin is still the deployer key. The last three change the treasury itself and work today.
+The first eight call the factory, so they execute only once the treasury is the factory's admin. On the live set it has been since 2026-12-29. The last three change the treasury itself and work today.
 
 Ops funding, once voted, runs itself. `fund_operations()` is permissionless and 30-day-gated on its own clock. It moves `bps` of the **unreserved** balance of the configured token (XLM) to the Operations Vault, refuses while a distribution cycle is mid-vote, and never touches money owed to a shareholder. The `ops-funding` cron route calls it. `get_ops_funding` returns nothing on testnet today: the `SetOpsFunding` vote for the new Operations Vault has not been taken.
 

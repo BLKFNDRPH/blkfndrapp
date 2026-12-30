@@ -140,7 +140,7 @@ Platform parameters as deployed, read from the factory on 2026-10-07:
 - **Voting window:** 7 days.
 - **Minimum bond:** 5% of the goal.
 
-The factory's admin is still the deployer key, not the treasury, so these change by one signature until the admin is handed over ([progress.md](progress.md#2-hand-the-factory-admin-to-the-treasury)).
+The factory's admin has been the treasury since 2026-12-29, so these change only by an owner vote, 2 of 3 ([progress.md](progress.md#2-hand-the-factory-admin-to-the-treasury)).
 
 The contract suite has 199 tests: vault 65, treasury 46, operations 27, factory 17, attestation 16, identity 19 and admin 9.
 
