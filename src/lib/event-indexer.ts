@@ -8,9 +8,12 @@ if (typeof window === "undefined") {
   https.globalAgent.options.family = 4;
 }
 
-import { rpc } from "@stellar/stellar-sdk";
+import { rpc, StrKey } from "@stellar/stellar-sdk";
 import { getIPFSFetchUrls } from "./pinata-client";
-import { SOROBAN_RPC_URL, FACTORY_ID } from "./stellar-clients";
+import { SOROBAN_RPC_URL, FACTORY_ID, IDENTITY_ID } from "./stellar-clients";
+import { REPORT_ANCHOR_ID } from "./risk/anchor";
+import { parseAnchorEvent } from "./registry-events";
+import { syncReportAnchor } from "./data/risk-reports";
 import { collectEvents, cursorAfterPass, handleEvents, type EventStore } from "./indexer-scan";
 import { readVaultState } from "./vault-state";
 import { currencyForToken } from "./currencies";
@@ -94,6 +97,28 @@ export async function fetchMetadata(cid: string): Promise<any> {
   return null;
 }
 
+/**
+ * The registries whose events are indexed beside the vaults' (Sprint 2, item
+ * 3.6): risk-report anchors, and identity attestations and revocations.
+ *
+ * Reading starts at the cursor, so what they emitted before this shipped is not
+ * in contract_events. Earlier anchors are in risk_reports, and the identity
+ * registry itself answers whether a wallet is attested now.
+ *
+ * An id that is not a contract address is left out. The RPC refuses a whole
+ * request over one bad id, which would stop the cursor for every project over a
+ * mistyped variable.
+ */
+function watchedRegistries(): string[] {
+  const registries = { "report-anchor": REPORT_ANCHOR_ID, identity: IDENTITY_ID };
+  return Object.entries(registries).flatMap(([name, id]) => {
+    if (!id) return [];
+    if (StrKey.isValidContract(id)) return [id];
+    console.warn(`[Indexer] The ${name} registry's id is not a contract address; its events are not indexed.`);
+    return [];
+  });
+}
+
 /** Every vault address we have seen, so their events are watched too. */
 async function watchedContracts(): Promise<string[]> {
   if (!FACTORY_ID) return [];
@@ -102,7 +127,7 @@ async function watchedContracts(): Promise<string[]> {
   const { data } = await admin.from("projects").select("vault_address");
   const vaults = (data ?? []).map((r) => r.vault_address).filter(Boolean);
 
-  return Array.from(new Set([FACTORY_ID, ...vaults]));
+  return Array.from(new Set([FACTORY_ID, ...watchedRegistries(), ...vaults]));
 }
 
 /**
@@ -367,6 +392,7 @@ async function handleEvent(
   contractId: string,
   ledger: number,
   closedAt: string | undefined,
+  txHash: string | null,
   listingsChanged: Set<string>,
 ) {
   const key = `${topic1}/${topic2}`;
@@ -461,6 +487,24 @@ async function handleEvent(
 
     case "ATTEST/RECORDED":
       // The permanent record lives on chain and is read directly when needed.
+      return;
+
+    // The pipeline records an anchor itself once its transaction lands. When
+    // that write is lost, the report stays "not anchored" on the project page
+    // though its hash is on the ledger; the event fills it in.
+    case "ANCHOR/RECORDED": {
+      const anchor = parseAnchorEvent(payload);
+      if (!anchor) throw new Error("ANCHOR/RECORDED did not carry the expected fields");
+      await syncReportAnchor({ ...anchor, contract: contractId, tx: txHash });
+      return;
+    }
+
+    // Recording the event is the work: it dates a builder's verification on
+    // their public profile (data/builder-profile.ts). Nothing is written to
+    // kyc_requests from here. A decision belongs to the reviewer, and a revoke
+    // followed by an attest is how a renewal looks from the ledger.
+    case "IDENTITY/ATTEST":
+    case "IDENTITY/REVOKE":
       return;
 
     default:
@@ -561,6 +605,7 @@ async function indexOnce() {
         event.contractId,
         event.ledger,
         event.ledgerClosedAt ?? undefined,
+        event.txHash,
         listingsChanged,
       ),
   });

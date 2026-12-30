@@ -60,6 +60,36 @@ function toStored(row: Row): StoredRiskReport {
   };
 }
 
+/**
+ * Fill in a report's anchor from the registry's own event, when the pipeline
+ * did not: its database write was lost, or it could only note that the hash was
+ * already there ("recovered", with no transaction). A report the pipeline did
+ * record is left alone, and so is an anchor for a hash that is not ours.
+ */
+export async function syncReportAnchor(anchor: {
+  contract: string;
+  vault: string;
+  hash: string;
+  seq: number;
+  tx: string | null;
+  /** Epoch seconds. */
+  anchoredAt: number;
+}): Promise<void> {
+  if (!anchor.tx) return;
+  const { error } = await createAdminClient()
+    .from("risk_reports")
+    .update({
+      anchor_contract: anchor.contract,
+      anchor_seq: anchor.seq,
+      anchor_tx: anchor.tx,
+      anchored_at: new Date(anchor.anchoredAt * 1000).toISOString(),
+    })
+    .eq("report_hash", anchor.hash)
+    .eq("vault_address", anchor.vault)
+    .or("anchor_tx.is.null,anchor_tx.eq.recovered");
+  if (error) throw new Error(`Could not record the anchor of ${anchor.hash}: ${error.message}`);
+}
+
 async function visible(vault: string): Promise<boolean> {
   return (await getProjectByVault(vault)) !== undefined;
 }

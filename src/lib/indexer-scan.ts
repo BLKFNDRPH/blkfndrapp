@@ -31,6 +31,8 @@ export interface RpcEvent {
   contractId?: { toString(): string };
   topic: xdr.ScVal[];
   value: xdr.ScVal;
+  /** The transaction that emitted it. */
+  txHash?: string;
   pagingToken?: string;
 }
 
@@ -55,7 +57,13 @@ export interface ContractEvent {
   contractId: string;
   topic1: string;
   topic2: string;
+  /**
+   * The event's value, with any topic after the second put in front of it: see
+   * decode. contract_events has columns for two topics only.
+   */
   payload: unknown;
+  /** The transaction that emitted it. Not stored: a handler may use it. */
+  txHash: string | null;
 }
 
 /**
@@ -82,9 +90,14 @@ export function cursorLedger(cursor: string): number {
  * in text alike, so such an event could never be recorded: the pass threw on it
  * every time and the cursor never moved again, with no row to count attempts
  * on. Each NUL becomes U+FFFD, which no real CID contains.
+ *
+ * Bytes (a report's hash, a KYC fingerprint) become lower-case hex, the form the
+ * rest of the database holds hashes in. Left alone, jsonb would store them as an
+ * object of numbered bytes that no query could match.
  */
 function storable(value: unknown): unknown {
   if (typeof value === "string") return value.replaceAll("\u0000", "\uFFFD");
+  if (value instanceof Uint8Array) return Buffer.from(value).toString("hex");
   if (Array.isArray(value)) return value.map(storable);
   if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [storable(k), storable(v)]));
@@ -94,6 +107,12 @@ function storable(value: unknown): unknown {
 
 function decode(raw: RpcEvent): ContractEvent {
   const topics = (raw.topic ?? []).map((t) => String(scValToNative(t)));
+  const value = storable(scValToNative(raw.value));
+  // A registry event names its subject in a third topic, so the RPC can filter
+  // by it, and nowhere else: ANCHOR/RECORDED's vault is not in its value. It
+  // goes first in the payload, where every vault event already names its own
+  // subject. Events with two topics are stored exactly as before.
+  const subjects = topics.slice(2).map(storable);
   return {
     id: raw.id,
     ledger: raw.ledger,
@@ -109,7 +128,8 @@ function decode(raw: RpcEvent): ContractEvent {
     contractId: String(raw.contractId),
     topic1: topics[0] ?? "",
     topic2: topics[1] ?? "",
-    payload: storable(scValToNative(raw.value)),
+    payload: subjects.length > 0 ? [...subjects, ...(Array.isArray(value) ? value : [value])] : value,
+    txHash: raw.txHash ?? null,
   };
 }
 

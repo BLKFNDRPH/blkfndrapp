@@ -52,6 +52,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { getUserByCreatorId } from "@/lib/data.client";
 import { describeMoney, describeRateAge, formatToken } from "@/lib/money";
 import { useXlmRate } from "@/lib/xlm-rate";
+import { builderHref } from "@/lib/builder-profile";
 import {
   describeStatus,
   describeDeadline,
@@ -1096,6 +1097,15 @@ export function ProjectView({
               <div className="space-y-1">
                 {builderIdentity("md")}
                 <p className="text-sm text-muted-foreground">Listed by the builder</p>
+                {/* A builder has a public profile only through a public listing. */}
+                {creatorAddress && !project.restriction?.hidden && (
+                  <Link
+                    href={builderHref(creatorAddress)}
+                    className="inline-block text-sm font-medium text-primary hover:underline"
+                  >
+                    See this builder&apos;s track record
+                  </Link>
+                )}
               </div>
 
               {otherProjects.length > 0 && (
