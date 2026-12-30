@@ -25,7 +25,7 @@ Read-only checks, not inferred from merges, made at 09:37–09:43 UTC on 21 Oct:
 | **Missed-goal path (#210)** | ✅ Ran on the reference deployment on 2026-10-20 as Project C: settle [`56785fa8…`](https://stellar.expert/explorer/testnet/tx/56785fa811fd00f968d3b16fdd733f3d2bc2e072dc56ee362780a2a8cd8eb206) at ledger 5,292,993, two full refunds and the bond returned, all four confirmed on Horizon. The reference registry's `get_builder_summary` reads `[1, 1, 1]`. The production registry `CDEN2LU4…`, which held no record on 20 Oct, now holds one from #28: that builder reads `[0, 0, 1]`, one unfunded. #2 and #3 wrote to the previous registry `CDLL2A4R…`, where their builder reads `[0, 1, 2]` |
 | **First live payout (#211)** | ⏳ Prepared, not run. #22 still has 3 stakers, so none of the payout wallets has staked there. The wallets held 5 USDC each on 20 Oct (not read again) ([item 17](#17-run-the-first-live-payout)) |
 | **Operations Vault cutover** | ⚠️ Unchanged since 2026-10-02. The treasury's `get_ops_funding` still returns `null` (read 2026-10-21, [item 1](#1-finish-the-operations-vault-cutover)) |
-| **Factory admin** | ⚠️ Still the deployer key `GDR4TPUF…`, not the treasury (`get_admin`, read 2026-10-21) ([item 2](#2-hand-the-factory-admin-to-the-treasury)) |
+| **Factory admin** | ✅ The treasury `CAGMEGMS…` (`get_admin`, read 2026-12-29) ([item 2](#2-hand-the-factory-admin-to-the-treasury)) |
 | **Database migrations** | ✅ Live is at `20261015150429` (#202), 41 recorded, none applied since 15 Oct. Two repo files live doesn't record: the no-op `20261001160000` and `correct_bootstrap_admin` ([item 6](#6-migration-history-drift-m-09)) |
 | **Browser table grants (#139)** | ✅ Applied 2026-10-15 as `20261015141432`. `anon` holds no write or `TRUNCATE` grant on any public table, and `feature_requests_author_edit` is gone (re-read 2026-10-21, [item 5](#5-apply-the-browser-table-grant-revocation)) |
 | **Email (#138)** | ⚠️ Unchanged: a Resend key is set, but Resend refuses every send with `422 Invalid from field`. 0 sent, 0 pending, 63 skipped, 13 failed: the 11 of 15–17 Oct and two more at 17:24 UTC on 20 Oct, the builder's notices that #28 missed its goal and its $2.50 deposit came back ([item 3](#3-switch-on-email)) |
@@ -174,9 +174,11 @@ The app addresses the new vault `CCVXM3YP…`. Two owner votes remain:
 2. **`SetOpsFunding`** on the treasury `CAGMEGMS…`, pointing at `CCVXM3YP…`. `get_ops_funding` returns `null`, so the monthly gas transfer has nothing to send to. The panel already addresses this treasury.
 
 ### 2. Hand the factory admin to the treasury
-The factory's admin is the deployer key `GDR4TPUF…`, by owner decision, until the new set has run cleanly for a while.
-- Until `transfer_admin` hands it to the treasury, a carried treasury proposal that calls the factory can't execute: `SetFee`, `SetBondBps`, `SetWasmHash`, `SetFeeWallet`, `SetIdentityRegistry`, `SetVotingWindow`, `SetMinContribution` and `TransferAdmin`.
-- Today a fee or policy change takes one signature, not an owner vote.
+**Done 2026-12-29**, transaction [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632). `get_admin` returns the treasury `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`.
+- The fee, bond, minimum stake, voting window, vault code, fee wallet and identity registry now change only by a treasury proposal carried by 2 of the 3 owners. The deployer key can no longer change them.
+- The way back is a `TransferAdmin` proposal, carried the same way.
+- No proposal has been carried on the live set yet ([sprint 2, item 3.4](docs/sprint-2/progress.md)).
+- The identity, attestation and report-anchor registries still have the deployer key as admin: the treasury can only call the factory.
 
 ### 3. Switch on email
 #138 emails notifications once Resend is set up. Until then the bell works as before, and the "one day left to vote" reminders still reach it.

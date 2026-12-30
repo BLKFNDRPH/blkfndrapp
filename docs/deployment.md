@@ -727,16 +727,27 @@ It reads the approved rows of `kyc_requests` with the service-role key.
 The factory deploys new vaults from a stored wasm hash, and its admin can change
 it. Existing vaults are immutable and keep the code they were created with.
 
-The commands, with the factory admin key (the CLI identity
-`ba-escrow-deployer`, address `GDR4TPUF…`). Run them from the maintainer's
-machine, which holds that key. The Portainer stack has neither the Stellar CLI
-nor the admin key, and should not:
+**Since 2026-12-29 the live factory's admin is the treasury**, so the deployer key
+can still upload code but can no longer switch the factory to it. The switch is a
+treasury `SetWasmHash` proposal carried by 2 of the 3 owners.
+
+Upload the code from the maintainer's machine (any funded key works). The
+Portainer stack has neither the Stellar CLI nor a key, and should not:
 
 ```bash
 bash scripts/build-contracts.sh
 stellar contract upload --wasm target/wasm32-unknown-unknown/release/blkfndr_vault.wasm --source-account ba-escrow-deployer --network testnet
-stellar contract invoke --id CBRUIRJXRU6NGHOSF5KMPUOFIXIANCPI43QC6JX2PKNOKD3QSAHPLINO --source-account ba-escrow-deployer --network testnet -- update_wasm_hash --new_hash <hash printed by the upload>
 ```
+
+Then an owner proposes the switch. The console's governance panel leaves
+`SetWasmHash` out on purpose, so this step is the CLI (or Stellar Lab), with that
+owner's key:
+
+```bash
+stellar contract invoke --id CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW --source-account <owner key name> --network testnet -- propose --proposer <owner address> --action '{"SetWasmHash":"<hash printed by the upload>"}'
+```
+
+Two owners approve and anyone executes, in the panel or the CLI.
 
 Built from `main` on the maintainer's machine, that wasm hashes `e9009410…`.
 Another machine gives a different hash (see the build caveat above). Use the hash
@@ -763,8 +774,8 @@ exception: its structs are unchanged, so either order works.
 
 ## Pending live operations
 
-Merged is not the same as live. The Operations Vault cutover votes, the
-factory admin handover, switching on email, the Pinata Gateway Key and the
+Merged is not the same as live. The Operations Vault cutover votes,
+switching on email, the Pinata Gateway Key and the
 unapplied browser table-grant migration are tracked in
 **[progress.md](../progress.md)** under "Not yet done".
 They are not repeated here.

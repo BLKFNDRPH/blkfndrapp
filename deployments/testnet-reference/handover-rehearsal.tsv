@@ -1,0 +1,18 @@
+time_utc	step	signed_by	result
+2026-12-29T09:30:40Z	factory admin before	-	GCNNVIOAMIV4AUPFLF7YNX5IVHVUYXJDOI7ETBKL4ILNDSKKHT4A4PJI
+2026-12-29T09:30:49Z	test treasury CDX4WMQODM64LIFQ3KXHHW2BYJRB4NKB477IPW7ZWP2F7NSOUVIK54N3 deployed from the live treasury's code	ref-deployer	46b0f7aeeee80ea15e7a5eed46442a047387996b8da2f5d6e46b96ce1bb14347
+2026-12-29T09:30:50Z	treasury governs the reference factory	-	CBYDZWQQLVJJZCVLNR4VDXAO42CSQECKYYOL5ONUGYUYS5RYHXEV3ZK6
+2026-12-29T09:31:19Z	factory admin handed to the treasury	ref-deployer	d2b6a7b76b14045102db78b2d7d3e6f559dbe0d3a56bb9f8afaaed5bb6d1c97f
+2026-12-29T09:31:21Z	factory admin after handover	-	CDX4WMQODM64LIFQ3KXHHW2BYJRB4NKB477IPW7ZWP2F7NSOUVIK54N3
+2026-12-29T09:31:39Z	old admin tries to change the voting window	ref-deployer	refused: Missing signing key for account CDX4WMQODM64LIFQ3KXHHW2BYJRB4NKB477IPW7ZWP2F7NSOUVIK54N3
+2026-12-29T09:31:49Z	owner 1 proposes SetVotingWindow(604800), its current value	vote-1	7260a547fddccfbe9a513bec0421662071c9b6e59549e74efd6d910da84c1614
+2026-12-29T09:31:54Z	owner 1 approves	vote-1	5f7b52bb090c9eabacbfe4d883877749c28c985a3c417f044271e085565e7aa6
+2026-12-29T09:31:55Z	execute with 1 of 3 approvals	vote-1	refused in simulation: Contract, #35
+2026-12-29T09:32:05Z	owner 2 approves	vote-2	f9e3fd110692a092db53dad059fa622ca935f02db84b9ce925c463b93f8299da
+2026-12-29T09:32:14Z	carried proposal executed	vote-3	3faedefbea6589d779e6c10a770842492fee9b759ba0954482bad7060f00f9e9
+2026-12-29T09:32:15Z	voting window unchanged	-	604800
+2026-12-29T09:32:24Z	owner 2 proposes TransferAdmin back to the reference deployer	vote-2	7dfee3a7661a198068d8688401962ceb95133cfe2f11774cbfe472e18416943f
+2026-12-29T09:32:34Z	owner 2 approves	vote-2	28fded7875362594106f93312cdda9f27e01fa41b9ffc4ef97974334369c0d79
+2026-12-29T09:32:39Z	owner 3 approves	vote-3	91bd9a7669237df5927011f6d69930c39d6a079792d87997fa5e2b4f4f8efb4d
+2026-12-29T09:32:44Z	carried proposal executed: factory handed back	vote-3	6febe5d19eda6350ed494ac2c66b07824e6433b8a7f36e0bd1baaaaf1e6c413b
+2026-12-29T09:32:45Z	factory admin after hand-back	-	GCNNVIOAMIV4AUPFLF7YNX5IVHVUYXJDOI7ETBKL4ILNDSKKHT4A4PJI

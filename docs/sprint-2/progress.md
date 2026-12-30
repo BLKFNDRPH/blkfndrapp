@@ -1,6 +1,6 @@
 # BLKFNDR — Sprint 2 progress (Instawards SOW)
 
-_Last updated: 2026-12-21 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
+_Last updated: 2026-12-30 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
 
 Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The platform-wide status stays in the root [progress.md](../../progress.md).
 
@@ -15,13 +15,15 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 | Week | Dates | Items | Done | Expected output met? |
 |---|---|---:|---:|---|
 | 1 | 23–27 Nov | 7 | 6 | ✅ 5 of 5 met (closed 16 Dec) |
-| 2 | 30 Nov–4 Dec | 7 | 0 | ⬜ |
-| 3 | 7–11 Dec | 7 | 0 | ⬜ |
+| 2 | 30 Nov–4 Dec | 7 | 5 | 🟡 3 of 4 met (read 29 Dec) |
+| 3 | 7–11 Dec | 7 | 2 | 🟡 1 of 4 met; 3.5 and 3.6 built, not live (29 Dec) |
 | 4 | 14–18 Dec | 5 | 0 | ⬜ |
 
 **Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
 
 **Week 1 in short (re-read 16 Dec):** The report-anchor registry is live on both testnet sets and 28 risk reports are anchored. All week 1 code is merged (#234, #235). The campaign is open: `/campaign` is live and the practice-USDC claim paid its first wallet on 15 Dec. Contract hashes match between this machine and the CI runner. Sponsored fees are live: D3 is decided, `SPONSOR_ENABLED=true` is set, and the first sponsored stake landed on 16 Dec at 07:35 UTC. Email works again: `EMAIL_FROM` was corrected in the stack on 16 Dec, and notification emails have sent since (last refusal 15 Dec 15:56 UTC).
+
+**Week 2 in short (read 26 Dec):** All week 2 code is merged (#268 to #272) and deployed. Every publicly listed project (15 of 15) shows its risk report above the stake button, and all 15 reports are anchored, which makes 43 anchors in all. `stellar.toml` is online and one real wallet has signed in through SEP-10. The funnel view is live. Since then (29 Dec): the KYC pre-check has run on test submissions, three accounts have signed up, and the handover rehearsal (2.5) is done. Not met: no campaign user has staked, and the onboarding session (2.7) has no date.
 
 ---
 
@@ -33,7 +35,7 @@ Read on 24 Nov 2026 (about 15:55 UTC), read-only, not inferred from merges. The 
 |---|---|---|
 | `main` | `d1496c6` (#220) then; `8ca2f65` (#230) on 28 Oct | `d54f61e` (#231, 20 Nov). CI green on that commit. No open PRs |
 | App | Live at https://blkfndr.com | Answers 200. `/.well-known/stellar.toml` is 404, as expected before 2.3 |
-| Factory admin | Deployer key, not the treasury | Unchanged: `get_admin` returns the deployer key `GDR4TPUF…`. The treasury has no open proposal |
+| Factory admin | Deployer key, not the treasury | Handed over 29 Dec: `get_admin` returns the treasury `CAGMEGMS…`. The treasury has no open proposal |
 | Operations Vault cutover | Unfinished; `get_ops_funding` returned `null` | Unchanged: `get_ops_funding` still returns `null` |
 | Email | Resend refused every send (`422 Invalid from field`) | Unchanged and still failing: 0 ever sent, 47 failed, 62 skipped, 20 with no status. Latest failure 20 Nov, same `422` |
 | Stellar SDK / protocol | SDK 16.3.1; RPC reported protocol 29 | RPC now reports **protocol 30** (stellar-rpc 30.0.1). App still on JS SDK 16.3.1 (17.4.0 is newest on npm); contracts on `soroban-sdk` 22.0.0. Reads through the CLI work; a deploy on protocol 30 is untested |
@@ -44,7 +46,7 @@ Read on 24 Nov 2026 (about 15:55 UTC), read-only, not inferred from merges. The 
 
 Recorded once, before the campaign opens (plan item 1.5). Every campaign result is measured against this. Read from the live database on 24 Nov 2026, 15:55 UTC; no account had been created since 19 Nov, so the account figures are what they were on 23 Nov.
 
-| Measure | Baseline (24 Nov) | Latest (21 Dec) | Change |
+| Measure | Baseline (24 Nov) | Latest (26 Dec) | Change |
 |---|---:|---:|---:|
 | Accounts | 30 | 30 | 0 |
 | Accounts with a linked wallet | 18 | 18 | 0 |
@@ -81,37 +83,37 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 2.1 | Risk report on the project page before the stake step; re-run on listing change | 🟡 merged, not deployed | #268 | `src/components/project/RiskReport.tsx`; `src/lib/risk/view.test.ts`, `src/lib/risk/rerun-queue.test.ts`; checked locally against the 15 live listings (14 anchored reports, served bytes hash to the shown hash) |
-| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 merged, not deployed; migration `20261221120000_kyc_precheck` applied to live 2026-12-21 (recorded as `20261221125242`) | #268 | `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block); not yet run against a real model or on a test submission |
+| 2.1 | Risk report on the project page before the stake step; re-run on listing change | ✅ | #268, #270, #272 | Live 26 Dec on 15 of 15 publicly listed projects, for example https://blkfndr.com/projects/20. Written 22 Dec under rules version 2 with the Unsloth model: 12 medium, 3 high. Anchored 23 Dec 14:44:03–14:45:13 UTC for 0.87 XLM in total. The sha256 of all 15 served reports equals the published hash. A live re-run after a listing edit has not been observed; it is covered by `src/lib/risk/rerun-queue.test.ts` |
+| 2.2 | KYC AI pre-check: document, consistency, selfie-match, duplicate | 🟡 running on test submissions; bad cases not all covered | #268, #269, #270 | 29 Dec: three runs on two test checks from new accounts. Run 1 found the wrong ID number; run 2, after the resubmission, matched name, number and birth date but still asked for attention because no expiry date was read; run 3 was a PDF, which the model does not read (`incomplete`). Migration `20261221120000_kyc_precheck` live since 21 Dec (recorded as `20261221125242`). `src/lib/kyc/precheck*.test.ts`, `fingerprint.test.ts`, `supabase/tests/policies.test.ts` (2.2 block). Still to do: unreadable, expired, wrong face and duplicate |
 | 2.3 | SEP-1 `stellar.toml` | ✅ | #255, #257 | Live 2026-12-21: `https://blkfndr.com/.well-known/stellar.toml` answers 200, `text/plain`, `access-control-allow-origin: *`, Testnet passphrase, `WEB_AUTH_ENDPOINT`, `SIGNING_KEY` `GBZLEU…TIUG`; parsed by the Stellar SDK's `StellarToml.Resolver`; signing key unfunded on Testnet (Horizon 404). `scripts/header-delivery.test.mjs` |
-| 2.4 | SEP-10 challenge/response for wallet linking | 🟡 deployed; challenge verified, wallet sign-in pending | #255, #257 | Live 2026-12-21: `GET /api/auth/sep10?account=G…` returns a challenge that the SDK's `WebAuth.readChallengeTx` accepts against the toml's `SIGNING_KEY`, Testnet passphrase and home domain `blkfndr.com`. `src/lib/sep10/*.test.ts`. Still to do: sign in with a real wallet (manual steps 3–5 in [sep10-testing.md](../sep10-testing.md)) |
-| 2.5 | Governance handover rehearsed on the reference deployment | ⬜ | — | — |
-| 2.6 | Funnel view | 🟡 built, not merged | — | Admin → **Funnel** (owners and platform admins): accounts made since the baseline through link wallet → claim practice USDC → stake, all or referred only, and the six baseline measures now. `src/lib/campaign/funnel.test.ts`. No migration. On 21 Dec live had no account made since the baseline, so the funnel itself is empty; the baseline table reads 30 accounts, 18 linked, 17 KYC-approved, 16 staker wallets, 29 vaults, 0 referred |
+| 2.4 | SEP-10 challenge/response for wallet linking | ✅ | #255, #257, #270 | First real wallet sign-in 16 Dec 02:46:16 UTC: `GCDNLT…ZVYQ`, linked to an account, in `sep10_used_challenges` (a challenge is recorded only after its signature is verified). Challenge checked 21 Dec with the SDK's `WebAuth.readChallengeTx`. `src/lib/sep10/*.test.ts` |
+| 2.5 | Governance handover rehearsed on the reference deployment | ✅ | — | 29 Dec 09:31–09:32 UTC: handed over, a proposal carried 2 of 3 and executed, factory handed back by a second vote. Treasury `CDX4WMQODM64LIFQ3KXHHW2BYJRB4NKB477IPW7ZWP2F7NSOUVIK54N3` runs the live treasury's code. [handover-rehearsal.tsv](../../deployments/testnet-reference/handover-rehearsal.tsv) |
+| 2.6 | Funnel view | ✅ | #271 | Live 26 Dec: Admin → **Funnel** (owners and platform admins): accounts made since the baseline through link wallet → claim practice USDC → stake, all or referred only, and the six baseline measures. No account has been made since the baseline, so the funnel itself is empty; the figures are in the [baseline table](#campaign-baseline). `src/lib/campaign/funnel.test.ts` |
 | 2.7 | First live onboarding session | ⬜ | — | — |
 
 | Expected output | Met? | Evidence |
 |---|---|---|
-| Risk Analysis visible to backers, hashes verifiable on Stellar Expert | ⬜ | — |
-| KYC pre-check running on test submissions | ⬜ | — |
-| `stellar.toml` online; SEP-10 working | 🟡 toml online; SEP-10 challenge verified, wallet sign-in not yet | See 2.3 and 2.4 |
-| First campaign users staking | ⬜ | stake tx: — |
+| Risk Analysis visible to backers, hashes verifiable on Stellar Expert | ✅ | 15 of 15 listed projects. Project 20: report `f2b32859403dc3eebe422b882ff433e98111348eadd16719f9eebed304fa875e`, anchor tx `dff27aa0b5f338d8528f6c5e4ddb1dfa099419548f8a373a8968b012f1a055f3` |
+| KYC pre-check running on test submissions | ✅ | Three runs on 29 Dec, 03:47–06:51 UTC (2.2) |
+| `stellar.toml` online; SEP-10 working | ✅ | See 2.3 and 2.4 |
+| First campaign users staking | ⬜ | Seven stakes since 15 Dec, all from three existing wallets, so none is counted as a campaign user |
 
 ## Week 3 — 7–11 Dec
 
 | # | Planned work | Status | PR | Evidence |
 |---|---|---|---|---|
-| 3.1 | KYC reviewer screen with AI recommendation and reasons; review log | 🟡 merged (#269), not deployed; migration `20261222100000_kyc_review_log` applied to live 2026-12-21 (recorded as `20261221140034`) | — | The pre-check's advice and reasons show on an opened case (from 2.2). New: a note for the review log on each case, required when approving a check the AI marked for attention or turning down one it found fine (checked on the server before the on-chain write); the case's earlier decisions; and a **Review log** section listing every decision, its reviewer, the AI advice then and whether it was followed. Decisions of 2026-12-21: reviewers and owners read it, a note when overruling, entries kept and unlinked on deletion. `src/lib/kyc/review-log.test.ts`, `supabase/tests/policies.test.ts` (3.1 block) |
-| 3.2 | Attestation write for approved users | ⬜ | — | — |
-| 3.3 | Factory admin handed to the treasury on the live set | ⬜ | — | — |
-| 3.4 | Owner-voted proposal executed | ⬜ | — | — |
-| 3.5 | Public builder profile page | ⬜ | — | — |
-| 3.6 | Indexer extended to report-anchor and KYC events | ⬜ | — | — |
+| 3.1 | KYC reviewer screen with AI recommendation and reasons; review log | ✅ first decision logged 29 Dec 05:17 UTC: turned down, with the pre-check's advice; migration `20261222100000_kyc_review_log` applied to live 2026-12-21 (recorded as `20261221140034`) | #269, #270 | Seen live 26 Dec: the **Review log** opens and is empty. The pre-check's advice and reasons show on an opened case (from 2.2). New: a note for the review log on each case, required when approving a check the AI marked for attention or turning down one it found fine (checked on the server before the on-chain write); the case's earlier decisions; and a **Review log** section listing every decision, its reviewer, the AI advice then and whether it was followed. Decisions of 2026-12-21: reviewers and owners read it, a note when overruling, entries kept and unlinked on deletion. `src/lib/kyc/review-log.test.ts`, `supabase/tests/policies.test.ts` (3.1 block) |
+| 3.2 | Attestation write for approved users | ⬜ waits on a reviewer | — | Two test checks are pending (29 Dec). One has a wallet, so approving it writes the attestation: steps in [week-3-close.md](week-3-close.md) |
+| 3.3 | Factory admin handed to the treasury on the live set | ✅ | — | 29 Dec 14:43:51 UTC, [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632), signed by the deployer key after the project owner confirmed the owners. `get_admin` returns `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`; the treasury's `get_factory` is this factory; fee, bond, voting window and fee wallet read back after it |
+| 3.4 | Owner-voted proposal executed | ⬜ needs 2 of 3 owners | — | 29 Dec: `get_proposal` is `null`. Steps in [week-3-close.md](week-3-close.md) |
+| 3.5 | Public builder profile page | 🟡 built, not merged or deployed | — | `/builders/<wallet>`, linked from a project's Builder tab: identity status, how each closed vault ended, current listings. Checked locally against the live listings and registries on 29 Dec. `src/lib/builder-profile.test.ts` |
+| 3.6 | Indexer extended to report-anchor and KYC events | 🟡 built, not merged or deployed | — | No migration. Read-only run on 29 Dec: the new reader decoded all 15 anchors of 23 Dec from the ledger, and each hash, sequence and transaction equals `risk_reports`. No identity event was in the RPC's 7 days to test live. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
 | 3.7 | Second live onboarding session; builder outreach | ⬜ | — | — |
 
 | Expected output | Met? | Evidence |
 |---|---|---|
-| KYC AI Attestation live end to end | ⬜ | attest tx: — |
-| Factory governed by the treasury | ⬜ | `get_admin` reading: — |
+| KYC AI Attestation live end to end | 🟡 pre-check and review done, attestation not | attest tx: — |
+| Factory governed by the treasury | ✅ | `get_admin` reading, 29 Dec: `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW` |
 | Builder profiles public | ⬜ | URL: — |
 | Campaign users attested; new builder vaults opened | ⬜ | — |
 
@@ -155,8 +157,13 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 | Owner votes on the critical path | Open | 2.5, 3.3, 3.4 | Book dates (D4) |
 | ~~Email failing (Resend `422 Invalid from field`): 0 ever sent, 73 failed, latest 15 Dec~~ | ✅ Resolved 16 Dec | Campaign (1.4) | `EMAIL_FROM` fixed in the stack and redeployed with the sender fallback. `notifications.email_status = 'sent'` rows from 16 Dec (first live sends); no `422` since 15 Dec 15:56 UTC |
 | Deployed wasm is not reproducible: every live contract was built on the host, whose hashes embed Windows paths and the user name | Open | 1.3, 1.7, audit readiness (4.3) | Deploy from the container build from now on; decide whether to redeploy the report-anchor registry from it before more anchors accumulate |
-| Week 2 hardening is not merged or deployed; its migration `20261222120000_kyc_decide_logged` is on the live database (22 Dec, recorded as `20261222122748`) | Open | 2.2, 3.1 | Merge `sprint-2/week-2-hardening`, set the Portainer variables, deploy, file one test check from a new account |
-| Week 2 audit: two low findings partly open, K-6 (ID number typed one character off) and R-5 (needs `SEP10_CLIENT_IP_HEADER` in Portainer) ([week-2-audit.md](week-2-audit.md)) | Open | 2.2, 2.4 | Set the header; K-6 rests on the model reading the document |
+| ~~Week 2 hardening is not merged or deployed~~ | ✅ Resolved 22 Dec | 2.2, 3.1 | #270 merged and deployed 22 Dec; its migration `20261222120000_kyc_decide_logged` was already live (recorded as `20261222122748`). The first test check is tracked in the next row |
+| ~~No identity check filed since the pre-check was deployed~~ | ✅ Resolved 29 Dec | 2.2, 3.1, 3.2 | Two test checks filed, one decision logged. Bad cases still to file are listed under 2.2 |
+| An ID that prints no expiry date can never get "looks fine": the form requires a date and the pre-check reads its absence as "couldn't be read" | Open | 2.2, 3.1 | Decide whether such IDs are accepted, and what `verified_until` is for them |
+| Onboarding sessions have no date (3 new accounts since the 24 Nov baseline, read 29 Dec) | Open | 2.7, 3.7, campaign target | Set the session date and invite users |
+| Practice-USDC distributor holds 15 USDC, three claims (read 26 Dec) | Open | Campaign (1.4) | Top it up before inviting users |
+| ~~Testnet rent spike held back the 15 new anchors~~ | ✅ Resolved 23 Dec | 2.1 | Fee limits added (#272); anchored on 23 Dec. The registry's storage now lasts about 57 days (read 26 Dec) |
+| Week 2 audit: two low findings partly open, K-6 (ID number typed one character off) and R-5 (needs `SEP10_CLIENT_IP_HEADER` in Portainer) ([week-2-audit.md](week-2-audit.md)) | Open | 2.2, 2.4 | Set the header (not checked on 26 Dec whether it is set); K-6 rests on the model reading the document |
 | Testnet moved to protocol 30; app on JS SDK 16.3.1, contracts on `soroban-sdk` 22 | Open | 1.3 and any deploy | Test a deploy on the reference set first; decide whether to move to JS SDK 17 |
 
 ## On-chain log
@@ -170,6 +177,11 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-11-26 17:56 | First risk report anchored (project 20, seq 0) | testnet-production | `f069133c73492d6763505885ec5ebca59a9d468b93ebaf83dcd333e6d224a170` |
 | 2026-11-26 17:56–17:59 | 27 more risk reports anchored | testnet-production | `select anchor_tx from risk_reports` |
 | 2026-12-16 07:35 | First sponsored fee-bump: a top-up stake (`contribute`) whose fee the ops account paid (bid 0.244 XLM, charged 0.071 XLM) | testnet-production | `b6b9ea1d5cddf37b0894a52d736bd5e20631f82ec095d7b51aa2b1fd8fb1f3c7` (inner `4952458d…1244`) |
+| 2026-12-18 09:49 | Second sponsored fee-bump: `contribute` of $100 on project 29 by `GCVBWG…C25Q`, fee 0.0045 XLM paid by the ops account | testnet-production | `5651c30efbcdc5ed33958b6388d364ac4484259cce64e3ec9e09dba9a974b7cf` |
+| 2026-12-23 14:44–14:45 | 15 risk reports under rules version 2 anchored, one per listed project | testnet-production | First (project 29) `9e64e3bd03de8622bbf7efe9643dcf0750a567a9bd9ecc908f14a730c6804463`; last (project 9) `23c9a81a3dba2f4d469ce149011fcc63b21ef9f8fff15cb0deddf1efdc40d168`; all: `select anchor_tx from risk_reports` |
+| 2026-12-29 09:31 | Handover rehearsal: reference factory to a test treasury | testnet-reference | `d2b6a7b76b14045102db78b2d7d3e6f559dbe0d3a56bb9f8afaaed5bb6d1c97f` |
+| 2026-12-29 09:32 | Handover rehearsal: factory handed back by a carried proposal | testnet-reference | `6febe5d19eda6350ed494ac2c66b07824e6433b8a7f36e0bd1baaaaf1e6c413b` |
+| 2026-12-29 14:43 | Live factory admin handed to the treasury (`transfer_admin`) | testnet-production | `b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632` |
 
 ## Update log
 
@@ -188,3 +200,8 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-22 | Week 2 security audit ([week-2-audit.md](week-2-audit.md)): nothing critical. One release blocker found and fixed: a first identity check could not be filed (missing insert grant on `selfie_path`). Also fixed: re-deciding a decided check, AI advice not tied to the documents it read, a check pointing at another account's file, direct uploads to the identity bucket, the dead link on a recovered anchor, unclamped listing category. Migration `20261222110000_kyc_audit_fixes` applied to live the same day (recorded as `20261222020605`) and checked: applicants can insert `selfie_path` and still cannot read it, both path constraints valid, `kyc_prechecks.subject` present, no policy left on the identity bucket. Local CI passes, database tests 77/77. |
 | 2026-12-22 | Week 2 hardening on `sprint-2/week-2-hardening`: the audit's remaining findings. Risk pipeline scores only public listings, asks the model only on a change, caps reports per day, and model findings can no longer lower a score (`RULES_VERSION` 2). Decision and review-log entry are one database step, the log is append-only in the database, and a decision is tied to the version the reviewer saw. Resubmissions and pre-checks are limited. SEP-10 needs a weighted signer. `risk-run-cron` added to the stack. Migration `20261222120000_kyc_decide_logged` applied to live the same day (recorded as `20261222122748`). |
 | 2026-12-22 | Testnet storage rent rose to about 274 times its target price, and one report anchor was quoted at about 20,500 XLM, so the 15 reports written under rules version 2 are not anchored. Fee limits added on `sprint-2/fee-limits`: `RISK_MAX_ANCHOR_FEE_XLM` (1 an anchor) and `KEEP_ALIVE_MAX_FEE_XLM` (50 a keep-alive run). The keeper now covers the report-anchor registry, whose storage had 4 days left. |
+| 2026-12-26 | Week 2 re-read against the live site, the database and Stellar. 2.1, 2.4 and 2.6 ✅, joining 2.3: 4 of 7 items done, 2 of 4 outputs met. 2.2 and 3.1 are deployed but unused. 2.5 and 2.7 not started. The 15 held-back reports were anchored on 23 Dec. 338 unit tests pass. |
+| 2026-12-29 | Week 3 code: public builder profile (3.5) and the indexer reading report-anchor and identity events (3.6), on `sprint-2/week-3`, not merged. Live state re-read: two test checks pending, three pre-check runs, first review-log entry, factory admin still the deployer key. The steps that need a person are in [week-3-close.md](week-3-close.md). |
+| 2026-12-29 | Governance handover rehearsed on the reference set (2.5 ✅): over to a test treasury and back by owner votes. The live factory was not touched. |
+| 2026-12-29 | Live factory handed to the treasury (3.3 ✅). From here the factory changes only by owner vote; no live proposal has been carried yet (3.4). |
+| 2026-12-30 | Dependency audit cleared: `overrides` raise `axios` to 1.23.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)) and `es-toolkit` to 1.54.0 ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)). Both arrive through the Stellar and wallet packages. |
