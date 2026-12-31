@@ -99,8 +99,10 @@
       "typescript": "$typescript"
     },
     "ws@7": {
+      ".": "^7.5.16",
       "utf-8-validate": "^5.0.10"
-    }
+    },
+    "ws@8": "^8.23.4"
   },
   "engines": {
     "node": ">=22"
