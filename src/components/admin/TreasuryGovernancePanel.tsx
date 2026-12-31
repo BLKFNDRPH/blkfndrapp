@@ -25,6 +25,8 @@ import { Asset } from "@stellar/stellar-sdk";
 import { treasuryClient, simulate, OPERATIONS_ID, NETWORK_PASSPHRASE } from "@/lib/stellar-clients";
 import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
+import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
+import { ProposalDetailsList } from "./ProposalDetailsList";
 
 /**
  * Proposing and voting on platform settings.
@@ -127,18 +129,13 @@ const ACTIONS: ActionSpec[] = [
   },
 ];
 
-/** How a live proposal's stored action reads back for a person. */
-const ACTION_LABELS: Record<string, string> = Object.fromEntries(
-  ACTIONS.map((a) => [a.key, a.label]),
-);
-
 interface ProposalState {
   id: number;
   approvals: number;
   owners: number;
   needed: number;
   closesAt: number;
-  action: string;
+  action: ProposalDetails;
   carried: boolean;
 }
 
@@ -180,14 +177,13 @@ export function TreasuryGovernancePanel() {
         const p = open as any;
         const approvals = Number(p.approvals ?? 0);
         const needed = Math.ceil((list.length * 2) / 3);
-        const tag = typeof p.action?.tag === "string" ? p.action.tag : String(p.action);
         setProposal({
           id: Number(p.id),
           approvals,
           owners: list.length,
           needed,
           closesAt: Number(p.closes_at) * 1000,
-          action: ACTION_LABELS[tag] ?? tag,
+          action: proposalDetails("treasury", p.action, NATIVE),
           carried: approvals >= needed,
         });
       } else {
@@ -323,7 +319,7 @@ export function TreasuryGovernancePanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">
-                      Proposal {proposal.id}: {proposal.action}
+                      Proposal {proposal.id}: {proposal.action.title}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {proposal.approvals} of {proposal.needed} needed
@@ -342,6 +338,8 @@ export function TreasuryGovernancePanel() {
                     {proposal.carried ? "Carried" : "Voting"}
                   </Badge>
                 </div>
+
+                <ProposalDetailsList proposal={proposal.action} />
 
                 {isOwner && (
                   <div className="flex flex-wrap gap-2">

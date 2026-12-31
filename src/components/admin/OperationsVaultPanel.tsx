@@ -27,6 +27,8 @@ import { useFreighterWallet } from "@/context/FreighterWalletContext";
 import { operationsClient, simulate, OPERATIONS_ID, NETWORK_PASSPHRASE } from "@/lib/stellar-clients";
 import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
+import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
+import { ProposalDetailsList } from "./ProposalDetailsList";
 import { getAdminsAction } from "@/actions/admins";
 
 /**
@@ -57,38 +59,13 @@ interface ProposalState {
   owners: number;
   needed: number;
   closesAt: number;
-  label: string;
+  action: ProposalDetails;
   carried: boolean;
 }
 
 interface Attestor {
   name: string;
   wallet: string;
-}
-
-/** A live proposal's action, read back for a person. */
-function describeAction(action: { tag: string; values: readonly unknown[] }): string {
-  switch (action.tag) {
-    case "Release": {
-      const t = action.values[0] as { amount: bigint; to: string };
-      return `Release ${fmtXlm(BigInt(t.amount))} XLM → ${shortenAddress(t.to)}`;
-    }
-    case "ReleaseMany": {
-      const items = action.values[0] as { amount: bigint }[];
-      const total = items.reduce((s, i) => s + BigInt(i.amount), 0n);
-      return `Fund ${items.length} wallet${items.length === 1 ? "" : "s"} — ${fmtXlm(total)} XLM total`;
-    }
-    case "SetVotingWindow": {
-      const secs = Number(action.values[0]);
-      return `Set voting window to ${Math.round(secs / 86_400)} days`;
-    }
-    case "SetOwners": {
-      const owners = action.values[0] as string[];
-      return `Replace owners (${owners.length})`;
-    }
-    default:
-      return action.tag;
-  }
 }
 
 export function OperationsVaultPanel() {
@@ -142,7 +119,7 @@ export function OperationsVaultPanel() {
           owners: list.length,
           needed,
           closesAt: Number(p.closes_at) * 1000,
-          label: describeAction(p.action),
+          action: proposalDetails("operations", p.action, NATIVE),
           carried: approvals >= needed,
         });
       } else {
@@ -284,7 +261,7 @@ export function OperationsVaultPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">
-                      Proposal {proposal.id}: {proposal.label}
+                      Proposal {proposal.id}: {proposal.action.title}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {proposal.approvals} of {proposal.needed} needed
@@ -303,6 +280,8 @@ export function OperationsVaultPanel() {
                     {proposal.carried ? "Carried" : "Voting"}
                   </Badge>
                 </div>
+
+                <ProposalDetailsList proposal={proposal.action} />
 
                 {isOwner && (
                   <div className="flex flex-wrap gap-2">
