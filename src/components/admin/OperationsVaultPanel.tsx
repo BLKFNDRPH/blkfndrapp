@@ -28,6 +28,7 @@ import { operationsClient, simulate, OPERATIONS_ID, NETWORK_PASSPHRASE } from "@
 import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
 import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
+import { ProposalChangedError, whileProposalOpen } from "@/lib/proposal-recheck";
 import { ProposalDetailsList } from "./ProposalDetailsList";
 import { getAdminsAction } from "@/actions/admins";
 
@@ -153,6 +154,8 @@ export function OperationsVaultPanel() {
     key: string,
     label: string,
     run: (c: ReturnType<typeof operationsClient>) => Promise<unknown>,
+    /** Set when acting on the open proposal: stop if it is no longer this one. */
+    shownId?: number,
   ) => {
     if (!freighterWalletAddress) {
       toast({ title: "Connect your wallet first", variant: "destructive" });
@@ -161,15 +164,28 @@ export function OperationsVaultPanel() {
     setBusy(key);
     startTransition(async () => {
       try {
-        await run(operationsClient(signerFor(freighterWalletAddress)));
+        const signer = signerFor(freighterWalletAddress);
+        if (shownId === undefined) {
+          await run(operationsClient(signer));
+        } else {
+          await whileProposalOpen(
+            shownId,
+            async () => (await operationsClient().get_proposal()).result,
+            signer,
+            (s) => run(operationsClient(s)),
+          );
+        }
         setReload((n) => n + 1);
         setRelease({ to: "", amount: "" });
         setFundEach("");
         setWindowDays("");
         toast({ title: label });
       } catch (err: unknown) {
+        const changed = err instanceof ProposalChangedError;
+        // Show what is open now, so the next click is an informed one.
+        if (changed) setReload((n) => n + 1);
         toast({
-          title: `${label} failed`,
+          title: changed ? "This proposal has changed" : `${label} failed`,
           description: err instanceof Error ? err.message : String(err),
           variant: "destructive",
         });
@@ -292,8 +308,11 @@ export function OperationsVaultPanel() {
                         proposal.carried ? "Already carried" : expired ? "Voting has closed" : "Approve this proposal"
                       }
                       onClick={() =>
-                        act("approve", "Approval recorded", async (c) =>
-                          send(await c.approve({ voter: freighterWalletAddress! })),
+                        act(
+                          "approve",
+                          "Approval recorded",
+                          async (c) => send(await c.approve({ voter: freighterWalletAddress! })),
+                          proposal.id,
                         )
                       }
                     >
@@ -310,7 +329,12 @@ export function OperationsVaultPanel() {
                       disabled={busy !== null || !proposal.carried}
                       title={proposal.carried ? "Release the funds" : "Not carried yet"}
                       onClick={() =>
-                        act("execute", "Proposal executed", async (c) => send(await c.execute()))
+                        act(
+                          "execute",
+                          "Proposal executed",
+                          async (c) => send(await c.execute()),
+                          proposal.id,
+                        )
                       }
                     >
                       {busy === "execute" ? (
