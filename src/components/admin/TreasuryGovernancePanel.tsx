@@ -26,6 +26,7 @@ import { treasuryClient, simulate, OPERATIONS_ID, NETWORK_PASSPHRASE } from "@/l
 import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
 import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
+import { ProposalChangedError, whileProposalOpen } from "@/lib/proposal-recheck";
 import { ProposalDetailsList } from "./ProposalDetailsList";
 
 /**
@@ -205,6 +206,8 @@ export function TreasuryGovernancePanel() {
     key: string,
     label: string,
     run: (c: ReturnType<typeof treasuryClient>) => Promise<unknown>,
+    /** Set when acting on the open proposal: stop if it is no longer this one. */
+    shownId?: number,
   ) => {
     if (!freighterWalletAddress) {
       toast({ title: "Connect your wallet first", variant: "destructive" });
@@ -213,13 +216,26 @@ export function TreasuryGovernancePanel() {
     setBusy(key);
     startTransition(async () => {
       try {
-        await run(treasuryClient(address, signerFor(freighterWalletAddress)));
+        const signer = signerFor(freighterWalletAddress);
+        if (shownId === undefined) {
+          await run(treasuryClient(address, signer));
+        } else {
+          await whileProposalOpen(
+            shownId,
+            async () => (await treasuryClient(address).get_proposal()).result,
+            signer,
+            (s) => run(treasuryClient(address, s)),
+          );
+        }
         setReload((n) => n + 1);
         setDrafts({});
         toast({ title: label });
       } catch (err: any) {
+        const changed = err instanceof ProposalChangedError;
+        // Show what is open now, so the next click is an informed one.
+        if (changed) setReload((n) => n + 1);
         toast({
-          title: `${label} failed`,
+          title: changed ? "This proposal has changed" : `${label} failed`,
           description: err?.message ?? String(err),
           variant: "destructive",
         });
@@ -354,12 +370,16 @@ export function TreasuryGovernancePanel() {
                             : "Approve this proposal"
                       }
                       onClick={() =>
-                        act("approve", "Approval recorded", async (c) =>
-                          send(
-                            await (c as any).approve_proposal({
-                              voter: freighterWalletAddress,
-                            }),
-                          ),
+                        act(
+                          "approve",
+                          "Approval recorded",
+                          async (c) =>
+                            send(
+                              await (c as any).approve_proposal({
+                                voter: freighterWalletAddress,
+                              }),
+                            ),
+                          proposal.id,
                         )
                       }
                     >
@@ -383,8 +403,11 @@ export function TreasuryGovernancePanel() {
                           : "Not carried yet"
                       }
                       onClick={() =>
-                        act("execute", "Proposal executed", async (c) =>
-                          send(await (c as any).execute_proposal()),
+                        act(
+                          "execute",
+                          "Proposal executed",
+                          async (c) => send(await (c as any).execute_proposal()),
+                          proposal.id,
                         )
                       }
                     >
