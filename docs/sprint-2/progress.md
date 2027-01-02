@@ -115,7 +115,7 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 | KYC AI Attestation live end to end | ✅ | attest tx: [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc) |
 | Factory governed by the treasury | ✅ | `get_admin` reading, 29 Dec: `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW` |
 | Builder profiles public | ✅ | `https://blkfndr.com/builders/<wallet>` (3.5) |
-| Campaign users attested; new builder vaults opened | ⬜ | One vault opened for an outside builder (project 30, 2 Jan 2027), from a treasury owner's wallet. No outside builder has been attested or has opened a vault from their own wallet yet |
+| Campaign users attested; new builder vaults opened | ⬜ | Two vaults opened since the 24 Nov baseline: project 29 (16 Dec), from wallet `GCVBWG…C25Q`, and project 30 (2 Jan 2027), opened for an outside builder from a treasury owner's wallet. One identity attested, on a test check (3.2); no campaign user yet |
 
 ## Week 4 — 14–18 Dec
 
