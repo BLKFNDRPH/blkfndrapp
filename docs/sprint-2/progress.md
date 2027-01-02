@@ -16,7 +16,7 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 |---|---|---:|---:|---|
 | 1 | 23–27 Nov | 7 | 6 | ✅ 5 of 5 met (closed 16 Dec) |
 | 2 | 30 Nov–4 Dec | 7 | 5 | 🟡 3 of 4 met (read 29 Dec) |
-| 3 | 7–11 Dec | 7 | 5 | 🟡 3 of 4 met; 3.6 live, its anchor write not seen yet (2 Jan) |
+| 3 | 7–11 Dec | 7 | 6 | 🟡 3 of 4 met; the onboarding session and builder outreach (3.7) are left (2 Jan) |
 | 4 | 14–18 Dec | 5 | 0 | ⬜ |
 
 **Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
@@ -107,7 +107,7 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 | 3.3 | Factory admin handed to the treasury on the live set | ✅ | — | 29 Dec 14:43:51 UTC, [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632), signed by the deployer key after the project owner confirmed the owners. `get_admin` returns `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`; the treasury's `get_factory` is this factory; fee, bond, voting window and fee wallet read back after it |
 | 3.4 | Owner-voted proposal executed | ✅ | — | 2 Jan 2027, proposal 1: milestone voting window set to 7 days, the value it already had. Proposed by `GCU5OQ…KDZM` at 07:12:38 UTC ([`b1ed1e8c…`](https://stellar.expert/explorer/testnet/tx/b1ed1e8c4a40a1ed35d95e22bc1267f32bdeeefa5db65a5a2c77853717e5acd3)), approved by the same owner ([`8307d138…`](https://stellar.expert/explorer/testnet/tx/8307d138045f4c9839c84bece8210feb95ac165d6de57b311bc0dbea78b07089)) and by `GC64IP…U6MP` ([`1947a11e…`](https://stellar.expert/explorer/testnet/tx/1947a11e2c4d78f6704715f4d0d0851c06aac3bccecb84676d7275c4a0bc7e72)), executed at 07:24:58 ([`14686af9…`](https://stellar.expert/explorer/testnet/tx/14686af99b0b6148ced9b8e2c454d7526bda78d7bcc0920a65e251f942c8df44)). Read back after it: `get_voting_window` is 604800, `get_admin` is still the treasury, fee, bond and minimum stake unchanged, `get_proposal` is `null`. The indexer recorded the execution (`FACTORY/VOTEWIN`, ledger 6570207) 15 s after it closed; it doesn't watch the treasury, so proposals and approvals are read from Stellar |
 | 3.5 | Public builder profile page | ✅ | #273 | Live 30 Dec: [a builder's profile](https://blkfndr.com/builders/GCAEK4A4UOTJ4ERREBOXZEWPCPGY3ADY3QKMDGDQEHYPUUM6EXTI7WY5) answers 200 signed out, with identity status, track record and listings. A wallet with no public listing and a malformed address answer 404. `src/lib/builder-profile.test.ts` |
-| 3.6 | Indexer extended to report-anchor and KYC events | 🟡 live; anchor write not seen yet | #273 | KYC side proven 30 Dec: the `IDENTITY/ATTEST` event of 3.2 (ledger 6523995) was recorded and processed at 15:14:51 UTC, 54 s after it closed, first attempt. No report anchor has been written since the deploy, so that write has not run live. The reader decoded all 15 anchors of 23 Dec correctly in a read-only run. No migration. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
+| 3.6 | Indexer extended to report-anchor and KYC events | ✅ | #273 | KYC side proven 30 Dec: the `IDENTITY/ATTEST` event of 3.2 (ledger 6523995) was recorded and processed at 15:14:51 UTC, 54 s after it closed, first attempt. Anchor side proven 2 Jan 2027: the `ANCHOR/RECORDED` event for the new project 30 (ledger 6570752, [`12d1fe78…`](https://stellar.expert/explorer/testnet/tx/12d1fe78acf5c247fda45cb509605794c7bf9484d7247af2934f89c196b53c1c)) was recorded and processed at 08:10:29 UTC, 6 s after it closed, first attempt. Its hash equals the stored report's `report_hash`, recomputed from `report_json`, and the registry's `get_latest`. No migration. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
 | 3.7 | Second live onboarding session; builder outreach | ⬜ | — | — |
 
 | Expected output | Met? | Evidence |
@@ -187,6 +187,8 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2027-01-02 07:12 | Proposal 1: first approval | testnet-production | `8307d138045f4c9839c84bece8210feb95ac165d6de57b311bc0dbea78b07089` |
 | 2027-01-02 07:24 | Proposal 1: second approval, carried | testnet-production | `1947a11e2c4d78f6704715f4d0d0851c06aac3bccecb84676d7275c4a0bc7e72` |
 | 2027-01-02 07:24 | Proposal 1 executed | testnet-production | `14686af99b0b6148ced9b8e2c454d7526bda78d7bcc0920a65e251f942c8df44` |
+| 2027-01-02 08:09 | Project 30 (Farmalengke) vault opened, deposit posted | testnet-production | `b2ae62b9505bd685966a93901776d9e3edc8ccac22ddb50891a8b5062d5ad94b` |
+| 2027-01-02 08:10 | Project 30's risk report anchored (medium, 65; hash `2dfc9d92…3fb4`): the first anchor the indexer recorded (3.6) | testnet-production | `12d1fe78acf5c247fda45cb509605794c7bf9484d7247af2934f89c196b53c1c` |
 
 ## Update log
 
@@ -214,4 +216,5 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2027-01-01 | #275 and #276 merged and deployed. The governance cards show the full value, address or hash of an open proposal, and recheck that it is still the same proposal before the wallet opens and again before sending. `ws` raised to 8.23.4 and 7.5.16 to clear four high advisories. |
 | 2027-01-01 | The vote was run again on the reference set with the test treasury and test owners, through the page's own contract code: carried and executed, the reference factory handed over and back, and an approval for a replaced proposal stopped. A later test left one carried, unexecuted proposal on the test treasury, which controls nothing. |
 | 2027-01-02 | #277 merged and deployed. The governance cards and the Platform Vault card report an action as done only when its transaction succeeds; before, one that failed on Stellar was shown as a success. The governance cards also link to the transaction. |
-| 2027-01-02 | First live owner vote carried and executed (3.4 ✅). Left in week 3: one report anchor indexed (3.6), and the onboarding session and builder outreach (3.7). |
+| 2027-01-02 | First live owner vote carried and executed (3.4 ✅). |
+| 2027-01-02 | Project 30 was listed; its risk report was written, anchored and indexed within 40 s of the vault opening (3.6 ✅). The vault was opened from a treasury owner's wallet, so it is not counted as a campaign builder's. Left in week 3: the onboarding session and builder outreach (3.7). |
