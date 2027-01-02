@@ -177,7 +177,7 @@ The app addresses the new vault `CCVXM3YP…`. Two owner votes remain:
 **Done 2026-12-29**, transaction [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632). `get_admin` returns the treasury `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`.
 - The fee, bond, minimum stake, voting window, vault code, fee wallet and identity registry now change only by a treasury proposal carried by 2 of the 3 owners. The deployer key can no longer change them.
 - The way back is a `TransferAdmin` proposal, carried the same way.
-- No proposal has been carried on the live set yet ([sprint 2, item 3.4](docs/sprint-2/progress.md)).
+- The first live proposal was carried and executed on 2027-01-02 ([sprint 2, item 3.4](docs/sprint-2/progress.md)).
 - The identity, attestation and report-anchor registries still have the deployer key as admin: the treasury can only call the factory.
 
 ### 3. Switch on email

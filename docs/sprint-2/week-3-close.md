@@ -51,15 +51,17 @@ The fee, bond, minimum stake, voting window, vault code, fee wallet and identity
 
 It covers the factory only. The identity, attestation and report-anchor registries keep the deployer key as admin: the treasury contract can only call the factory.
 
-## 5. Carry one owner proposal (3.4)
+## 5. Carry one owner proposal (3.4): done 2027-01-02
+
+Proposal 1 set the milestone voting window to 7 days, the value it already had: proposed in [`b1ed1e8c…`](https://stellar.expert/explorer/testnet/tx/b1ed1e8c4a40a1ed35d95e22bc1267f32bdeeefa5db65a5a2c77853717e5acd3), approved by two of the three owners ([`8307d138…`](https://stellar.expert/explorer/testnet/tx/8307d138045f4c9839c84bece8210feb95ac165d6de57b311bc0dbea78b07089), [`1947a11e…`](https://stellar.expert/explorer/testnet/tx/1947a11e2c4d78f6704715f4d0d0851c06aac3bccecb84676d7275c4a0bc7e72)) and executed in [`14686af9…`](https://stellar.expert/explorer/testnet/tx/14686af99b0b6148ced9b8e2c454d7526bda78d7bcc0920a65e251f942c8df44). The steps below are kept for the next vote.
 
 Who: two of the three owners, in Admin → governance, each from their own wallet.
 
 1. One owner proposes a change that is safe to make, for example setting the milestone voting window to the value it already has: enter `7` days.
-2. Two owners approve before the vote closes. Proposing is not an approval: the owner who proposed still has to approve.
+2. Check the value the **Proposals** card shows, then two owners approve before the vote closes. Proposing is not an approval: the owner who proposed still has to approve.
 3. Anyone executes it.
 
-Record: the propose, approve and execute transactions.
+Record: the propose, approve and execute transactions. The card links to each one on Stellar Expert once it succeeds.
 
 ## 6. Onboarding session and builder outreach (3.7)
 

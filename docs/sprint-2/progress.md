@@ -1,6 +1,6 @@
 # BLKFNDR — Sprint 2 progress (Instawards SOW)
 
-_Last updated: 2026-12-30 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
+_Last updated: 2027-01-02 · sprint runs Mon 23 Nov to Fri 18 Dec 2026_
 
 Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The platform-wide status stays in the root [progress.md](../../progress.md).
 
@@ -16,7 +16,7 @@ Progress against the [Sprint 2 plan](plan.md). Item numbers match the plan. The 
 |---|---|---:|---:|---|
 | 1 | 23–27 Nov | 7 | 6 | ✅ 5 of 5 met (closed 16 Dec) |
 | 2 | 30 Nov–4 Dec | 7 | 5 | 🟡 3 of 4 met (read 29 Dec) |
-| 3 | 7–11 Dec | 7 | 4 | 🟡 3 of 4 met; 3.6 live, its anchor write not seen yet (30 Dec) |
+| 3 | 7–11 Dec | 7 | 6 | 🟡 3 of 4 met; the onboarding session and builder outreach (3.7) are left (2 Jan) |
 | 4 | 14–18 Dec | 5 | 0 | ⬜ |
 
 **Deploying the rest of week 1:** [week-1-deploy.md](week-1-deploy.md).
@@ -105,17 +105,17 @@ How each was counted: accounts from `auth.users`; linked wallets from profiles w
 | 3.1 | KYC reviewer screen with AI recommendation and reasons; review log | ✅ first decision logged 29 Dec 05:17 UTC: turned down, with the pre-check's advice; migration `20261222100000_kyc_review_log` applied to live 2026-12-21 (recorded as `20261221140034`) | #269, #270 | Seen live 26 Dec: the **Review log** opens and is empty. The pre-check's advice and reasons show on an opened case (from 2.2). New: a note for the review log on each case, required when approving a check the AI marked for attention or turning down one it found fine (checked on the server before the on-chain write); the case's earlier decisions; and a **Review log** section listing every decision, its reviewer, the AI advice then and whether it was followed. Decisions of 2026-12-21: reviewers and owners read it, a note when overruling, entries kept and unlinked on deletion. `src/lib/kyc/review-log.test.ts`, `supabase/tests/policies.test.ts` (3.1 block) |
 | 3.2 | Attestation write for approved users | ✅ | — | 30 Dec 15:13:57 UTC, [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc): check `e0ff77f1…` approved by a KYC attestor other than the applicant, with a note, against the pre-check's advice. Signed by managed attestor `GCLH73GF…BKDQ2`. `is_kyc_approved` is true for `GBKIFY…K6VB`, and the hash on Stellar equals the request's `details_hash`. The second check, `ee82c9d2…`, was approved at 15:14:07 with no wallet, so nothing is written for it until one is linked |
 | 3.3 | Factory admin handed to the treasury on the live set | ✅ | — | 29 Dec 14:43:51 UTC, [`b8cf9318…`](https://stellar.expert/explorer/testnet/tx/b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632), signed by the deployer key after the project owner confirmed the owners. `get_admin` returns `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW`; the treasury's `get_factory` is this factory; fee, bond, voting window and fee wallet read back after it |
-| 3.4 | Owner-voted proposal executed | ⬜ needs 2 of 3 owners | — | 29 Dec: `get_proposal` is `null`. Steps in [week-3-close.md](week-3-close.md) |
+| 3.4 | Owner-voted proposal executed | ✅ | — | 2 Jan 2027, proposal 1: milestone voting window set to 7 days, the value it already had. Proposed by `GCU5OQ…KDZM` at 07:12:38 UTC ([`b1ed1e8c…`](https://stellar.expert/explorer/testnet/tx/b1ed1e8c4a40a1ed35d95e22bc1267f32bdeeefa5db65a5a2c77853717e5acd3)), approved by the same owner ([`8307d138…`](https://stellar.expert/explorer/testnet/tx/8307d138045f4c9839c84bece8210feb95ac165d6de57b311bc0dbea78b07089)) and by `GC64IP…U6MP` ([`1947a11e…`](https://stellar.expert/explorer/testnet/tx/1947a11e2c4d78f6704715f4d0d0851c06aac3bccecb84676d7275c4a0bc7e72)), executed at 07:24:58 ([`14686af9…`](https://stellar.expert/explorer/testnet/tx/14686af99b0b6148ced9b8e2c454d7526bda78d7bcc0920a65e251f942c8df44)). Read back after it: `get_voting_window` is 604800, `get_admin` is still the treasury, fee, bond and minimum stake unchanged, `get_proposal` is `null`. The indexer recorded the execution (`FACTORY/VOTEWIN`, ledger 6570207) 15 s after it closed; it doesn't watch the treasury, so proposals and approvals are read from Stellar |
 | 3.5 | Public builder profile page | ✅ | #273 | Live 30 Dec: [a builder's profile](https://blkfndr.com/builders/GCAEK4A4UOTJ4ERREBOXZEWPCPGY3ADY3QKMDGDQEHYPUUM6EXTI7WY5) answers 200 signed out, with identity status, track record and listings. A wallet with no public listing and a malformed address answer 404. `src/lib/builder-profile.test.ts` |
-| 3.6 | Indexer extended to report-anchor and KYC events | 🟡 live; anchor write not seen yet | #273 | KYC side proven 30 Dec: the `IDENTITY/ATTEST` event of 3.2 (ledger 6523995) was recorded and processed at 15:14:51 UTC, 54 s after it closed, first attempt. No report anchor has been written since the deploy, so that write has not run live. The reader decoded all 15 anchors of 23 Dec correctly in a read-only run. No migration. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
-| 3.7 | Second live onboarding session; builder outreach | ⬜ | — | — |
+| 3.6 | Indexer extended to report-anchor and KYC events | ✅ | #273 | KYC side proven 30 Dec: the `IDENTITY/ATTEST` event of 3.2 (ledger 6523995) was recorded and processed at 15:14:51 UTC, 54 s after it closed, first attempt. Anchor side proven 2 Jan 2027: the `ANCHOR/RECORDED` event for the new project 30 (ledger 6570752, [`12d1fe78…`](https://stellar.expert/explorer/testnet/tx/12d1fe78acf5c247fda45cb509605794c7bf9484d7247af2934f89c196b53c1c)) was recorded and processed at 08:10:29 UTC, 6 s after it closed, first attempt. Its hash equals the stored report's `report_hash`, recomputed from `report_json`, and the registry's `get_latest`. No migration. `src/lib/indexer-scan.test.ts`, `src/lib/registry-events.test.ts` |
+| 3.7 | Second live onboarding session; builder outreach | 🔧 outreach started | — | 2 Jan 2027: first outside builder's project listed, project 30 (Farmalengke). The platform team opened it on the builder's behalf, so the vault's builder, deposit and payouts are tied to a treasury owner's wallet, not the builder's own. The sessions have no date yet |
 
 | Expected output | Met? | Evidence |
 |---|---|---|
 | KYC AI Attestation live end to end | ✅ | attest tx: [`ad877fbe…`](https://stellar.expert/explorer/testnet/tx/ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc) |
 | Factory governed by the treasury | ✅ | `get_admin` reading, 29 Dec: `CAGMEGMS6MS6ENADUWDRW3GQ4XRBDYFFKHMRFVDEBHFCZW7NRO3TQPZW` |
 | Builder profiles public | ✅ | `https://blkfndr.com/builders/<wallet>` (3.5) |
-| Campaign users attested; new builder vaults opened | ⬜ | — |
+| Campaign users attested; new builder vaults opened | ⬜ | Two vaults opened since the 24 Nov baseline: project 29 (16 Dec), from wallet `GCVBWG…C25Q`, and project 30 (2 Jan 2027), opened for an outside builder from a treasury owner's wallet. One identity attested, on a test check (3.2); no campaign user yet |
 
 ## Week 4 — 14–18 Dec
 
@@ -154,7 +154,7 @@ Open decisions from the plan. Record the answer, who gave it and the date.
 | Week 1 scope read from a partial copy of the SOW | Open | Week 1 | Check against the full SOW page 8. The risk pipeline's "three inputs" are not named in the repo; the schema assumes listing, builder record and vault terms |
 | Local checkout 335 commits behind `origin/main` (20 Nov) | Closed 24 Nov | Day 1 | Local `main` fast-forwarded to `d54f61e`; dependencies reinstalled from the lockfile (zod 3 was installed against a zod 4 lockfile) |
 | Day 1 ran a day late | Closed 16 Dec | Week 1 | All seven items done; 1.6 closed 16 Dec with the first sponsored stake |
-| Owner votes on the critical path | Open | 2.5, 3.3, 3.4 | Book dates (D4) |
+| ~~Owner votes on the critical path~~ | ✅ Resolved 2 Jan 2027 | 2.5, 3.3, 3.4 | All three are done; the first live vote was carried on 2 Jan |
 | ~~Email failing (Resend `422 Invalid from field`): 0 ever sent, 73 failed, latest 15 Dec~~ | ✅ Resolved 16 Dec | Campaign (1.4) | `EMAIL_FROM` fixed in the stack and redeployed with the sender fallback. `notifications.email_status = 'sent'` rows from 16 Dec (first live sends); no `422` since 15 Dec 15:56 UTC |
 | Deployed wasm is not reproducible: every live contract was built on the host, whose hashes embed Windows paths and the user name | Open | 1.3, 1.7, audit readiness (4.3) | Deploy from the container build from now on; decide whether to redeploy the report-anchor registry from it before more anchors accumulate |
 | ~~Week 2 hardening is not merged or deployed~~ | ✅ Resolved 22 Dec | 2.2, 3.1 | #270 merged and deployed 22 Dec; its migration `20261222120000_kyc_decide_logged` was already live (recorded as `20261222122748`). The first test check is tracked in the next row |
@@ -183,6 +183,12 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-29 09:32 | Handover rehearsal: factory handed back by a carried proposal | testnet-reference | `6febe5d19eda6350ed494ac2c66b07824e6433b8a7f36e0bd1baaaaf1e6c413b` |
 | 2026-12-29 14:43 | Live factory admin handed to the treasury (`transfer_admin`) | testnet-production | `b8cf931837e9507db9bfaedf4011a0ae183e1e3ddcf4c1ab6b68607d37835632` |
 | 2026-12-30 15:13 | First attestation from a check that had an AI pre-check (3.2) | testnet-production | `ad877fbe7048f49466dbfcf39210ccefb567a686cfacc363dc54e05e66bc1ddc` |
+| 2027-01-02 07:12 | First live owner vote (3.4): proposal 1 opened, `SetVotingWindow(604800)` | testnet-production | `b1ed1e8c4a40a1ed35d95e22bc1267f32bdeeefa5db65a5a2c77853717e5acd3` |
+| 2027-01-02 07:12 | Proposal 1: first approval | testnet-production | `8307d138045f4c9839c84bece8210feb95ac165d6de57b311bc0dbea78b07089` |
+| 2027-01-02 07:24 | Proposal 1: second approval, carried | testnet-production | `1947a11e2c4d78f6704715f4d0d0851c06aac3bccecb84676d7275c4a0bc7e72` |
+| 2027-01-02 07:24 | Proposal 1 executed | testnet-production | `14686af99b0b6148ced9b8e2c454d7526bda78d7bcc0920a65e251f942c8df44` |
+| 2027-01-02 08:09 | Project 30 (Farmalengke) vault opened, deposit posted | testnet-production | `b2ae62b9505bd685966a93901776d9e3edc8ccac22ddb50891a8b5062d5ad94b` |
+| 2027-01-02 08:10 | Project 30's risk report anchored (medium, 65; hash `2dfc9d92…3fb4`): the first anchor the indexer recorded (3.6) | testnet-production | `12d1fe78acf5c247fda45cb509605794c7bf9484d7247af2934f89c196b53c1c` |
 
 ## Update log
 
@@ -207,3 +213,8 @@ One row per transaction that counts as evidence: deploys, anchors, sponsored fee
 | 2026-12-29 | Live factory handed to the treasury (3.3 ✅). From here the factory changes only by owner vote; no live proposal has been carried yet (3.4). |
 | 2026-12-30 | Dependency audit cleared: `overrides` raise `axios` to 1.23.0 ([GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc)) and `es-toolkit` to 1.54.0 ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)). Both arrive through the Stellar and wallet packages. |
 | 2026-12-30 | #273 merged and deployed. 3.2 and 3.5 ✅; 3.6 live and recording identity events. Left in week 3: the owner vote (3.4), the onboarding session (3.7), and seeing one report anchor indexed (3.6). |
+| 2027-01-01 | #275 and #276 merged and deployed. The governance cards show the full value, address or hash of an open proposal, and recheck that it is still the same proposal before the wallet opens and again before sending. `ws` raised to 8.23.4 and 7.5.16 to clear four high advisories. |
+| 2027-01-01 | The vote was run again on the reference set with the test treasury and test owners, through the page's own contract code: carried and executed, the reference factory handed over and back, and an approval for a replaced proposal stopped. A later test left one carried, unexecuted proposal on the test treasury, which controls nothing. |
+| 2027-01-02 | #277 merged and deployed. The governance cards and the Platform Vault card report an action as done only when its transaction succeeds; before, one that failed on Stellar was shown as a success. The governance cards also link to the transaction. |
+| 2027-01-02 | First live owner vote carried and executed (3.4 ✅). |
+| 2027-01-02 | Project 30 was listed; its risk report was written, anchored and indexed within 40 s of the vault opening (3.6 ✅). The project belongs to an outside builder; the platform team opened the vault for them from a treasury owner's wallet. Left in week 3: the onboarding session and builder outreach (3.7). |
