@@ -33,12 +33,12 @@ type SignTransaction = (xdr: string) => Promise<unknown>;
  * `readOpen` must throw when it can't read, so that a failed read stops the
  * action instead of passing for "no proposal".
  */
-export async function whileProposalOpen<S extends { signTransaction?: SignTransaction }>(
+export async function whileProposalOpen<S extends { signTransaction?: SignTransaction }, T>(
   shownId: number,
   readOpen: () => Promise<{ id: number | bigint } | null | undefined>,
   signer: S,
-  run: (signer: S) => Promise<unknown>,
-): Promise<unknown> {
+  run: (signer: S) => Promise<T>,
+): Promise<T> {
   const check = async () => {
     let open;
     try {

@@ -2,6 +2,7 @@
 
 import { type Signer } from "@/lib/stellar-clients";
 import { freighterSigner } from "@/lib/freighter-signer";
+import { sendAndConfirm } from "@/lib/confirm-sent";
 
 /**
  * Signing for the treasury, which use-stellar-contract does not cover.
@@ -21,10 +22,5 @@ import { freighterSigner } from "@/lib/freighter-signer";
 // surfaced as "Cannot read properties of undefined (reading 'switch')".
 export const signerFor = (publicKey: string): Signer => freighterSigner(publicKey);
 
-/** Submit an assembled transaction, refusing one that cannot be signed. */
-export async function send(assembled: { signAndSend?: () => Promise<unknown> }) {
-  if (!assembled.signAndSend) {
-    throw new Error("This transaction cannot be signed and sent.");
-  }
-  return assembled.signAndSend();
-}
+/** Submit an assembled transaction; resolves only once it has succeeded. */
+export const send = sendAndConfirm;

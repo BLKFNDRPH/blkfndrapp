@@ -27,7 +27,9 @@ import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
 import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
 import { ProposalChangedError, whileProposalOpen } from "@/lib/proposal-recheck";
+import { NotConfirmedError } from "@/lib/confirm-sent";
 import { ProposalDetailsList } from "./ProposalDetailsList";
+import { LastTransaction, type LastTransactionState } from "./LastTransaction";
 
 /**
  * Proposing and voting on platform settings.
@@ -150,6 +152,7 @@ export function TreasuryGovernancePanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [lastTx, setLastTx] = useState<LastTransactionState | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [, startTransition] = useTransition();
 
@@ -205,7 +208,7 @@ export function TreasuryGovernancePanel() {
   const act = (
     key: string,
     label: string,
-    run: (c: ReturnType<typeof treasuryClient>) => Promise<unknown>,
+    run: (c: ReturnType<typeof treasuryClient>) => Promise<{ hash: string }>,
     /** Set when acting on the open proposal: stop if it is no longer this one. */
     shownId?: number,
   ) => {
@@ -214,28 +217,40 @@ export function TreasuryGovernancePanel() {
       return;
     }
     setBusy(key);
+    setLastTx(null);
     startTransition(async () => {
       try {
         const signer = signerFor(freighterWalletAddress);
+        let sent: { hash: string };
         if (shownId === undefined) {
-          await run(treasuryClient(address, signer));
+          sent = await run(treasuryClient(address, signer));
         } else {
-          await whileProposalOpen(
+          sent = await whileProposalOpen(
             shownId,
             async () => (await treasuryClient(address).get_proposal()).result,
             signer,
             (s) => run(treasuryClient(address, s)),
           );
         }
+        setLastTx({ title: label, hash: sent.hash, ok: true });
         setReload((n) => n + 1);
         setDrafts({});
         toast({ title: label });
       } catch (err: any) {
         const changed = err instanceof ProposalChangedError;
+        const unconfirmed = err instanceof NotConfirmedError;
+        const title = changed
+          ? "This proposal has changed"
+          : unconfirmed
+            ? err.outcome === "failed"
+              ? "Transaction failed on Stellar"
+              : "Transaction not confirmed"
+            : `${label} failed`;
+        if (unconfirmed) setLastTx({ title, hash: err.hash, ok: false });
         // Show what is open now, so the next click is an informed one.
-        if (changed) setReload((n) => n + 1);
+        if (changed || unconfirmed) setReload((n) => n + 1);
         toast({
-          title: changed ? "This proposal has changed" : `${label} failed`,
+          title,
           description: err?.message ?? String(err),
           variant: "destructive",
         });
@@ -424,6 +439,8 @@ export function TreasuryGovernancePanel() {
             ) : (
               <p className="text-sm text-muted-foreground">No proposal is open.</p>
             )}
+
+            <LastTransaction tx={lastTx} />
 
             {isOwner ? (
               <div className="space-y-2 border-t pt-4">
