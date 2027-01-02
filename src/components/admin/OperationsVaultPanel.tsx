@@ -29,7 +29,9 @@ import { signerFor, send } from "@/lib/treasury-signing";
 import { shortenAddress } from "@/lib/utils";
 import { proposalDetails, type ProposalDetails } from "@/lib/proposal-details";
 import { ProposalChangedError, whileProposalOpen } from "@/lib/proposal-recheck";
+import { NotConfirmedError } from "@/lib/confirm-sent";
 import { ProposalDetailsList } from "./ProposalDetailsList";
+import { LastTransaction, type LastTransactionState } from "./LastTransaction";
 import { getAdminsAction } from "@/actions/admins";
 
 /**
@@ -80,6 +82,7 @@ export function OperationsVaultPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [lastTx, setLastTx] = useState<LastTransactionState | null>(null);
   const [release, setRelease] = useState({ to: "", amount: "" });
   const [fundEach, setFundEach] = useState("");
   const [windowDays, setWindowDays] = useState("");
@@ -153,7 +156,7 @@ export function OperationsVaultPanel() {
   const act = (
     key: string,
     label: string,
-    run: (c: ReturnType<typeof operationsClient>) => Promise<unknown>,
+    run: (c: ReturnType<typeof operationsClient>) => Promise<{ hash: string }>,
     /** Set when acting on the open proposal: stop if it is no longer this one. */
     shownId?: number,
   ) => {
@@ -162,19 +165,22 @@ export function OperationsVaultPanel() {
       return;
     }
     setBusy(key);
+    setLastTx(null);
     startTransition(async () => {
       try {
         const signer = signerFor(freighterWalletAddress);
+        let sent: { hash: string };
         if (shownId === undefined) {
-          await run(operationsClient(signer));
+          sent = await run(operationsClient(signer));
         } else {
-          await whileProposalOpen(
+          sent = await whileProposalOpen(
             shownId,
             async () => (await operationsClient().get_proposal()).result,
             signer,
             (s) => run(operationsClient(s)),
           );
         }
+        setLastTx({ title: label, hash: sent.hash, ok: true });
         setReload((n) => n + 1);
         setRelease({ to: "", amount: "" });
         setFundEach("");
@@ -182,10 +188,19 @@ export function OperationsVaultPanel() {
         toast({ title: label });
       } catch (err: unknown) {
         const changed = err instanceof ProposalChangedError;
+        const unconfirmed = err instanceof NotConfirmedError;
+        const title = changed
+          ? "This proposal has changed"
+          : unconfirmed
+            ? err.outcome === "failed"
+              ? "Transaction failed on Stellar"
+              : "Transaction not confirmed"
+            : `${label} failed`;
+        if (unconfirmed) setLastTx({ title, hash: err.hash, ok: false });
         // Show what is open now, so the next click is an informed one.
-        if (changed) setReload((n) => n + 1);
+        if (changed || unconfirmed) setReload((n) => n + 1);
         toast({
-          title: changed ? "This proposal has changed" : `${label} failed`,
+          title,
           description: err instanceof Error ? err.message : String(err),
           variant: "destructive",
         });
@@ -350,6 +365,8 @@ export function OperationsVaultPanel() {
             ) : (
               <p className="text-sm text-muted-foreground">No proposal is open.</p>
             )}
+
+            <LastTransaction tx={lastTx} />
 
             {/* Owner proposal forms */}
             {isOwner ? (
